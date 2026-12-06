@@ -1,0 +1,28 @@
+#pragma once
+
+// Person 2.
+// Mat khau: Argon2id (libsodium crypto_pwhash), moi user mot salt.
+// Phien: JWT ky bang HMAC, server giu secret.
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+namespace note_share::auth {
+
+struct PasswordHash {
+  std::string encoded;
+};
+
+struct TokenClaims {
+  std::string user_id;
+  std::int64_t expires_at_unix = 0;
+};
+
+PasswordHash hash_password(std::string_view password);
+bool verify_password(std::string_view password, const PasswordHash& stored);
+
+std::string issue_token(const TokenClaims& claims, std::string_view hmac_secret);
+TokenClaims verify_token(std::string_view token, std::string_view hmac_secret);
+
+}  // namespace note_share::auth

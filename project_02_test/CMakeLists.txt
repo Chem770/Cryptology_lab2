@@ -1,0 +1,10 @@
+find_package(GTest CONFIG REQUIRED)
+
+add_executable(lab02_tests
+  test_crypto.cpp
+  test_auth.cpp
+  test_share_link.cpp
+  test_e2e.cpp
+)
+target_link_libraries(lab02_tests PRIVATE note_crypto GTest::gtest GTest::gtest_main)
+add_test(NAME lab02_tests COMMAND lab02_tests)

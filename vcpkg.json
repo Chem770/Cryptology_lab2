@@ -1,0 +1,12 @@
+{
+  "name": "mmh-lab02",
+  "version-string": "0.1.0",
+  "description": "Lab 02 - ung dung chia se ghi chu",
+  "dependencies": [
+    "libsodium",
+    "gtest",
+    "cpp-httplib",
+    "nlohmann-json",
+    "jwt-cpp"
+  ]
+}
