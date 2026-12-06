@@ -10,9 +10,9 @@ Ngôn ngữ: C++20. Thư viện mã hóa: [libsodium](https://libsodium.gitbook.
 
 | Người | Việc | File được sửa |
 |---|---|---|
-| 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL | `project_02_source/src/crypto/crypto.cpp`, `project_02_test/test_crypto.cpp` |
-| 2 | Đăng ký, đăng nhập, Argon2id, JWT | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
-| 3 | Server, lưu bản mã, link tạm, hết hạn, hủy chia sẻ | `project_02_source/src/server/`, `project_02_test/test_share_link.cpp` |
+| 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL, và quy tắc link (`access_allowed`: hết hạn, số lượt, đã hủy, bắt đăng nhập) | `project_02_source/src/crypto/crypto.cpp`, `project_02_source/src/share/access.cpp`, `project_02_test/test_crypto.cpp`, `project_02_test/test_share_link.cpp` |
+| 2 | Đăng ký, đăng nhập, Argon2id, JWT, và `authenticate_header` để server kiểm tra `Bearer` | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
+| 3 | HTTP server, lưu bản mã, tạo và lưu link, tăng lượt xem, xóa. Route cần đăng nhập gọi `authenticate_header`; mở link gọi `access_allowed` | `project_02_source/src/server/`, `project_02_test/test_server.cpp` |
 | 4 | CLI và luồng chia sẻ giữa hai user | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
 
 Hợp đồng giữa bốn người nằm ở `docs/api-contract.md` và các header trong `project_02_source/include/note_share/`. Đổi chữ ký hàm thì báo cả nhóm trước.
@@ -40,7 +40,8 @@ ctest --test-dir build -C Release --output-on-failure
 1. Cài libsodium qua vcpkg: `vcpkg install libsodium`.
 2. Bỏ comment hai dòng `find_package` / `target_link_libraries` trong `project_02_source/CMakeLists.txt`.
 3. Viết các hàm trong `src/crypto/crypto.cpp`. Hàm `is_implemented()` đổi thành `return true` khi xong.
-4. Chạy `project_02_test/test_crypto.cpp`. Tám test đang skip sẽ chạy thật.
+4. Viết `access_allowed` trong `src/share/access.cpp`. Hàm `rules_implemented()` đổi thành `return true` khi xong. `max_views == 0` nghĩa là không giới hạn lượt. Hết hạn khi `now_unix >= expires_at_unix`.
+5. Chạy `test_crypto.cpp` và `test_share_link.cpp`. Các test đang skip sẽ chạy thật.
 
 Trong libsodium dùng `crypto_aead_aes256gcm_encrypt` / `crypto_aead_aes256gcm_decrypt` (AES-256-GCM). Kiểm tra `crypto_aead_aes256gcm_is_available()` trước khi mã hóa. Khóa phiên: `crypto_scalarmult` rồi `crypto_generichash` để hai phía ra cùng một khóa 32 byte. Xóa khóa bằng `sodium_memzero`.
 

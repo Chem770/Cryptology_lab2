@@ -25,4 +25,8 @@ bool verify_password(std::string_view password, const PasswordHash& stored);
 std::string issue_token(const TokenClaims& claims, std::string_view hmac_secret);
 TokenClaims verify_token(std::string_view token, std::string_view hmac_secret);
 
+// Header dang "Bearer <jwt>". Thieu header, sai dinh dang, token gia hoac het han -> throw std::runtime_error.
+// Server goi ham nay, khong tu tach JWT.
+TokenClaims authenticate_header(std::string_view authorization, std::string_view hmac_secret);
+
 }  // namespace note_share::auth

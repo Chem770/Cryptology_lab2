@@ -20,7 +20,7 @@ nonce (12 byte) || ciphertext (N byte) || tag (16 byte)
 
 `share_id` do server tạo. Phần sau `#` do client giữ. Fragment không gửi lên server.
 
-`access_allowed` trả về true khi đồng thời:
+`access_allowed` do người 1 viết. Server của người 3 chỉ gọi hàm này. Hàm trả về true khi đồng thời:
 
 - `revoked == false`
 - `now_unix < expires_at_unix`
@@ -29,7 +29,7 @@ nonce (12 byte) || ciphertext (N byte) || tag (16 byte)
 
 ## HTTP
 
-Mọi route trừ đăng ký, đăng nhập và mở link công khai đều cần header `Authorization: Bearer <jwt>`.
+Mọi route trừ đăng ký, đăng nhập và mở link công khai đều cần header `Authorization: Bearer <jwt>`. Server gọi `authenticate_header` của người 2.
 
 | Method | Path | Body | Kết quả |
 |---|---|---|---|

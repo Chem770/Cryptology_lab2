@@ -1,7 +1,7 @@
 #pragma once
 
-// Person 3.
-// Server chi luu metadata cua link. Khoa giai ma nam o fragment, do person 1 tao.
+// ShareRecord va create_share_id: person 3 (server tao id, luu record, tang views_used).
+// access_allowed: person 1. Server chi goi ham nay, khong tu viet lai dieu kien.
 
 #include <cstdint>
 #include <string>
@@ -18,6 +18,8 @@ struct ShareRecord {
   bool require_auth = false;
   bool revoked = false;
 };
+
+bool rules_implemented();
 
 std::string create_share_id();
 bool access_allowed(const ShareRecord& record, std::int64_t now_unix, bool caller_authenticated);

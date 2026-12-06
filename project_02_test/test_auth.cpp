@@ -15,3 +15,7 @@ TEST(Auth, WrongPasswordRejected) {
 TEST(Auth, ExpiredOrForgedTokenRejected) {
   GTEST_SKIP() << "Person 2: token het han hoac token gia";
 }
+
+TEST(Auth, BearerHeaderAcceptedAndRejected) {
+  GTEST_SKIP() << "Person 2: authenticate_header nhan Bearer hop le, tu choi header thieu hoac sai";
+}
