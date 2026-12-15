@@ -1,7 +1,7 @@
 #pragma once
 
-// ShareRecord va create_share_id: person 3 (server tao id, luu record, tang views_used).
-// access_allowed: person 1. Server chi goi ham nay, khong tu viet lai dieu kien.
+// access_allowed: person 1.
+// create_share_id va viec luu record nam trong ShareStore.
 
 #include <cstdint>
 #include <string>

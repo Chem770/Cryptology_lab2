@@ -13,8 +13,14 @@ add_library(note_keystore
 )
 target_include_directories(note_keystore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
+add_library(note_records
+  src/server/note_store.cpp
+  src/server/share_store.cpp
+)
+target_include_directories(note_records PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 find_package(unofficial-sodium CONFIG REQUIRED)
 target_link_libraries(note_crypto PUBLIC unofficial-sodium::sodium)
 
 add_executable(note_share src/main.cpp)
-target_link_libraries(note_share PRIVATE note_crypto note_access note_keystore)
+target_link_libraries(note_share PRIVATE note_crypto note_access note_keystore note_records)

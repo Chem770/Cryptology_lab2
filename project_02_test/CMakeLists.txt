@@ -6,7 +6,8 @@ add_executable(lab02_tests
   test_share_link.cpp
   test_server.cpp
   test_key_store.cpp
+  test_records.cpp
   test_e2e.cpp
 )
-target_link_libraries(lab02_tests PRIVATE note_crypto note_access note_keystore GTest::gtest GTest::gtest_main)
+target_link_libraries(lab02_tests PRIVATE note_crypto note_access note_keystore note_records GTest::gtest GTest::gtest_main)
 add_test(NAME lab02_tests COMMAND lab02_tests)

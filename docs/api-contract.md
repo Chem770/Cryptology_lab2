@@ -43,6 +43,8 @@ Mọi route trừ đăng ký, đăng nhập và mở link công khai đều cầ
 | DELETE | `/shares/{share_id}` | | `revoked = true` |
 | GET | `/s/{share_id}` | | `sealed_bytes` nếu `access_allowed`, rồi tăng `views_used` |
 
+Ghi chú nằm trong `NoteStore`: `save`, `find`, `list_for`, `remove`. Link nằm trong `ShareStore`: `create`, `find`, `revoke`, `count_view`, `remove_for_note`. Xóa ghi chú thì gọi `remove` rồi `remove_for_note`. Mở link thì `find` share, gọi `access_allowed`, `find` ghi chú, rồi `count_view`.
+
 ## Chia sẻ giữa hai user
 
 Mỗi user có một cặp khóa X25519 dài hạn. Public key nằm trên hồ sơ. Secret chỉ ở client.

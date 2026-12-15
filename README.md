@@ -6,16 +6,27 @@
 
 Ngôn ngữ: C++20. Thư viện mã hóa: [libsodium](https://libsodium.gitbook.io/). Các thư viện khai báo trong `vcpkg.json`.
 
-## Ai làm file nào
+## Hợp đồng công việc
 
-| Người | Việc | File được sửa |
+Đổi chữ ký hàm thì báo cả nhóm trước. Chi tiết request nằm ở `docs/api-contract.md`.
+
+### Đã xong
+
+| Phần | Gồm | File |
 |---|---|---|
-| 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL, và quy tắc link (`access_allowed`: hết hạn, số lượt, đã hủy, bắt đăng nhập) | `project_02_source/src/crypto/crypto.cpp`, `project_02_source/src/share/access.cpp`, `project_02_test/test_crypto.cpp`, `project_02_test/test_share_link.cpp` |
-| 2 | Đăng ký, đăng nhập, Argon2id, JWT, và `authenticate_header` để server kiểm tra `Bearer` | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
-| 3 | HTTP server, lưu bản mã, tạo và lưu link, tăng lượt xem, xóa. Route cần đăng nhập gọi `authenticate_header`; mở link gọi `access_allowed`. Khóa public và grant đã có sẵn trong `KeyStore` | `project_02_source/src/server/` (trừ `key_store.cpp`), `project_02_test/test_server.cpp` |
-| 4 | CLI. Upload gọi `encrypt`, tải gọi `decrypt`. Chia sẻ cho user khác gọi `seal_note_key_for`; nhận gọi `open_note_key` | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
+| Người 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL, `access_allowed` | `src/crypto/crypto.cpp`, `src/share/access.cpp` |
+| Phụ cho người 4 | `seal_note_key_for`, `open_note_key`, `to_base64url`, `from_base64url` | `src/crypto/crypto.cpp` |
+| Phụ cho người 3 | `KeyStore`, `NoteStore`, `ShareStore`, `create_share_id` | `src/server/key_store.cpp`, `src/server/note_store.cpp`, `src/server/share_store.cpp` |
 
-Hợp đồng giữa bốn người nằm ở `docs/api-contract.md` và các header trong `project_02_source/include/note_share/`. Đổi chữ ký hàm thì báo cả nhóm trước.
+Ba file kho không viết lại. Người 3 chỉ gọi.
+
+### Còn lại
+
+| Người | Việc còn lại | File được sửa |
+|---|---|---|
+| 2 | Đăng ký, đăng nhập, Argon2id, JWT, `authenticate_header` | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
+| 3 | HTTP server. Ghi chú gọi `NoteStore`, link gọi `ShareStore`, khóa gọi `KeyStore`. Route cần đăng nhập gọi `authenticate_header`. Mở link gọi `access_allowed`, rồi `count_view` | file HTTP mới trong `project_02_source/src/server/`, `project_02_test/test_server.cpp` |
+| 4 | CLI. Upload gọi `encrypt`, tải gọi `decrypt`, chia sẻ gọi `seal_note_key_for`, nhận gọi `open_note_key` | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
 
 ## Build bản khung
 
