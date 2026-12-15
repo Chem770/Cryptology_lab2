@@ -55,6 +55,19 @@ KeyBytes unwrap_key(const KeyBytes& session_key, const SealedBlob& wrapped);
 std::string key_to_fragment(const KeyBytes& key);
 KeyBytes key_from_fragment(std::string_view fragment);
 
+std::string to_base64url(std::span<const std::uint8_t> bytes);
+std::vector<std::uint8_t> from_base64url(std::string_view text);
+
+struct WrappedNoteKey {
+  X25519Public sender_public{};
+  std::vector<std::uint8_t> wrapped_key;
+};
+
+WrappedNoteKey seal_note_key_for(const X25519Secret& my_secret, const X25519Public& my_public,
+                                 const X25519Public& recipient_public, const KeyBytes& note_key);
+KeyBytes open_note_key(const X25519Secret& my_secret, const X25519Public& sender_public,
+                       std::span<const std::uint8_t> wrapped_key);
+
 void wipe(std::span<std::uint8_t> bytes);
 
 }  // namespace note_share::crypto

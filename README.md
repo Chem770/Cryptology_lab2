@@ -12,8 +12,8 @@ Ngôn ngữ: C++20. Thư viện mã hóa: [libsodium](https://libsodium.gitbook.
 |---|---|---|
 | 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL, và quy tắc link (`access_allowed`: hết hạn, số lượt, đã hủy, bắt đăng nhập) | `project_02_source/src/crypto/crypto.cpp`, `project_02_source/src/share/access.cpp`, `project_02_test/test_crypto.cpp`, `project_02_test/test_share_link.cpp` |
 | 2 | Đăng ký, đăng nhập, Argon2id, JWT, và `authenticate_header` để server kiểm tra `Bearer` | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
-| 3 | HTTP server, lưu bản mã, tạo và lưu link, tăng lượt xem, xóa. Route cần đăng nhập gọi `authenticate_header`; mở link gọi `access_allowed` | `project_02_source/src/server/`, `project_02_test/test_server.cpp` |
-| 4 | CLI và luồng chia sẻ giữa hai user | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
+| 3 | HTTP server, lưu bản mã, tạo và lưu link, tăng lượt xem, xóa. Route cần đăng nhập gọi `authenticate_header`; mở link gọi `access_allowed`. Khóa public và grant đã có sẵn trong `KeyStore` | `project_02_source/src/server/` (trừ `key_store.cpp`), `project_02_test/test_server.cpp` |
+| 4 | CLI. Upload gọi `encrypt`, tải gọi `decrypt`. Chia sẻ cho user khác gọi `seal_note_key_for`; nhận gọi `open_note_key` | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
 
 Hợp đồng giữa bốn người nằm ở `docs/api-contract.md` và các header trong `project_02_source/include/note_share/`. Đổi chữ ký hàm thì báo cả nhóm trước.
 

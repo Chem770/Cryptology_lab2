@@ -137,25 +137,66 @@ KeyBytes unwrap_key(const KeyBytes& session_key, const SealedBlob& wrapped) {
   return note_key;
 }
 
-std::string key_to_fragment(const KeyBytes& key) {
+std::string to_base64url(std::span<const std::uint8_t> bytes) {
   ensure_ready();
   const auto variant = sodium_base64_VARIANT_URLSAFE_NO_PADDING;
-  std::vector<char> encoded(sodium_base64_encoded_len(key.size(), variant));
-  sodium_bin2base64(encoded.data(), encoded.size(), key.data(), key.size(), variant);
+  std::vector<char> encoded(sodium_base64_encoded_len(bytes.size(), variant));
+  sodium_bin2base64(encoded.data(), encoded.size(), bytes.data(), bytes.size(), variant);
   return std::string(encoded.data());
 }
 
-KeyBytes key_from_fragment(std::string_view fragment) {
+std::vector<std::uint8_t> from_base64url(std::string_view text) {
   ensure_ready();
-  KeyBytes key{};
+  std::vector<std::uint8_t> bytes((text.size() * 3) / 4 + 2);
   std::size_t written = 0;
-  const int rc = sodium_base642bin(key.data(), key.size(), fragment.data(), fragment.size(), nullptr,
-                                   &written, nullptr, sodium_base64_VARIANT_URLSAFE_NO_PADDING);
-  if (rc != 0 || written != key.size()) {
-    wipe(key);
+  const int rc = sodium_base642bin(bytes.data(), bytes.size(), text.data(), text.size(), nullptr, &written,
+                                   nullptr, sodium_base64_VARIANT_URLSAFE_NO_PADDING);
+  if (rc != 0) {
+    throw std::runtime_error("invalid base64url");
+  }
+  bytes.resize(written);
+  return bytes;
+}
+
+std::string key_to_fragment(const KeyBytes& key) { return to_base64url(key); }
+
+KeyBytes key_from_fragment(std::string_view fragment) {
+  const auto bytes = from_base64url(fragment);
+  if (bytes.size() != kKeySize) {
     throw std::runtime_error("invalid key fragment");
   }
+  KeyBytes key{};
+  std::copy(bytes.begin(), bytes.end(), key.begin());
   return key;
+}
+
+WrappedNoteKey seal_note_key_for(const X25519Secret& my_secret, const X25519Public& my_public,
+                                 const X25519Public& recipient_public, const KeyBytes& note_key) {
+  auto session = derive_session_key(my_secret, recipient_public);
+  try {
+    const auto sealed = wrap_key(session, note_key);
+    wipe(session);
+    WrappedNoteKey grant;
+    grant.sender_public = my_public;
+    grant.wrapped_key = serialize(sealed);
+    return grant;
+  } catch (...) {
+    wipe(session);
+    throw;
+  }
+}
+
+KeyBytes open_note_key(const X25519Secret& my_secret, const X25519Public& sender_public,
+                       std::span<const std::uint8_t> wrapped_key) {
+  auto session = derive_session_key(my_secret, sender_public);
+  try {
+    const auto note_key = unwrap_key(session, deserialize(wrapped_key));
+    wipe(session);
+    return note_key;
+  } catch (...) {
+    wipe(session);
+    throw;
+  }
 }
 
 void wipe(std::span<std::uint8_t> bytes) {

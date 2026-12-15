@@ -85,3 +85,16 @@ TEST(Crypto, TwoNotesUseDifferentKeys) {
   const auto b = note_share::crypto::generate_note_key();
   EXPECT_NE(a, b);
 }
+
+TEST(Crypto, SealNoteKeyForRecipient) {
+  REQUIRE_CRYPTO();
+  const auto alice = note_share::crypto::generate_x25519_keypair();
+  const auto bob = note_share::crypto::generate_x25519_keypair();
+  const auto note_key = note_share::crypto::generate_note_key();
+  const auto grant = note_share::crypto::seal_note_key_for(alice.secret_key, alice.public_key, bob.public_key, note_key);
+  EXPECT_EQ(grant.sender_public, alice.public_key);
+  EXPECT_EQ(note_share::crypto::open_note_key(bob.secret_key, grant.sender_public, grant.wrapped_key), note_key);
+
+  const auto encoded = note_share::crypto::to_base64url(grant.wrapped_key);
+  EXPECT_EQ(note_share::crypto::from_base64url(encoded), grant.wrapped_key);
+}

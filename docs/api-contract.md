@@ -47,9 +47,13 @@ Mọi route trừ đăng ký, đăng nhập và mở link công khai đều cầ
 
 Mỗi user có một cặp khóa X25519 dài hạn. Public key nằm trên hồ sơ. Secret chỉ ở client.
 
-1. Alice tính `session = derive_session_key(alice_secret, bob_public)`.
-2. Alice gửi `wrap_key(session, note_key)` kèm `alice_public`.
-3. Alice gọi `wipe` cho `session`.
-4. Bob tính `session = derive_session_key(bob_secret, alice_public)`, `unwrap_key`, giải mã ghi chú, rồi `wipe` session.
+Mọi giá trị nhị phân trong JSON dùng base64url không padding, qua `to_base64url` và `from_base64url`.
 
-Hai phía phải ra cùng một `session`. Server chỉ lưu public key và bản bọc khóa.
+| Method | Path | Body | Kết quả |
+|---|---|---|---|
+| PUT | `/me/public-key` | `public_key` | lưu khóa public của user đang đăng nhập vào `KeyStore::save_public_key` |
+| GET | `/users/{id}/public-key` | | `public_key`, đọc bằng `KeyStore::find_public_key` |
+| POST | `/notes/{id}/grants` | `recipient_id`, `sender_public`, `wrapped_key` | lưu `KeyGrant`. `wrapped_key` là `serialize` của bản bọc khóa |
+| GET | `/grants` | | các grant của user đang đăng nhập, kèm `sealed_bytes` của ghi chú |
+
+Client gửi khóa bọc bằng `seal_note_key_for`. Client nhận bằng `open_note_key`, rồi `decrypt` ghi chú. Server chỉ lưu public key và bản bọc khóa.
