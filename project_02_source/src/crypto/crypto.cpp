@@ -1,44 +1,167 @@
 #include "note_share/crypto.hpp"
 
+#include <sodium.h>
+
+#include <algorithm>
 #include <stdexcept>
 
 namespace note_share::crypto {
 namespace {
 
-[[noreturn]] void todo(const char* name) {
-  throw std::logic_error(std::string("person 1: ") + name);
+void ensure_ready() {
+  if (sodium_init() < 0) {
+    throw std::runtime_error("sodium_init failed");
+  }
+  if (crypto_aead_aes256gcm_is_available() == 0) {
+    throw std::runtime_error("AES-256-GCM is not available on this CPU");
+  }
+}
+
+[[noreturn]] void auth_failed() {
+  throw std::runtime_error("AES-256-GCM authentication failed");
 }
 
 }  // namespace
 
-bool is_implemented() { return false; }
+bool is_implemented() { return true; }
 
-KeyBytes generate_note_key() { todo("generate_note_key"); }
-
-SealedBlob encrypt(const KeyBytes&, std::span<const std::uint8_t>) { todo("encrypt"); }
-
-std::vector<std::uint8_t> decrypt(const KeyBytes&, const SealedBlob&) { todo("decrypt"); }
-
-std::vector<std::uint8_t> serialize(const SealedBlob&) { todo("serialize"); }
-
-SealedBlob deserialize(std::span<const std::uint8_t>) { todo("deserialize"); }
-
-KeyPair generate_x25519_keypair() { todo("generate_x25519_keypair"); }
-
-KeyBytes derive_session_key(const X25519Secret&, const X25519Public&) {
-  todo("derive_session_key");
+KeyBytes generate_note_key() {
+  ensure_ready();
+  KeyBytes key{};
+  randombytes_buf(key.data(), key.size());
+  return key;
 }
 
-SealedBlob wrap_key(const KeyBytes&, const KeyBytes&) { todo("wrap_key"); }
+SealedBlob encrypt(const KeyBytes& key, std::span<const std::uint8_t> plaintext) {
+  ensure_ready();
+  SealedBlob blob;
+  randombytes_buf(blob.nonce.data(), blob.nonce.size());
 
-KeyBytes unwrap_key(const KeyBytes&, const SealedBlob&) { todo("unwrap_key"); }
+  std::vector<std::uint8_t> combined(plaintext.size() + crypto_aead_aes256gcm_ABYTES);
+  unsigned long long combined_len = 0;
+  const unsigned char* message = plaintext.empty() ? nullptr : plaintext.data();
+  const int rc = crypto_aead_aes256gcm_encrypt(
+      combined.data(), &combined_len, message, plaintext.size(), nullptr, 0, nullptr,
+      blob.nonce.data(), key.data());
+  if (rc != 0 || combined_len < kTagSize) {
+    sodium_memzero(combined.data(), combined.size());
+    throw std::runtime_error("AES-256-GCM encrypt failed");
+  }
 
-std::string key_to_fragment(const KeyBytes&) { todo("key_to_fragment"); }
+  const auto cipher_len = static_cast<std::size_t>(combined_len) - kTagSize;
+  blob.ciphertext.assign(combined.begin(), combined.begin() + static_cast<std::ptrdiff_t>(cipher_len));
+  std::copy_n(combined.begin() + static_cast<std::ptrdiff_t>(cipher_len), kTagSize, blob.tag.begin());
+  sodium_memzero(combined.data(), combined.size());
+  return blob;
+}
 
-KeyBytes key_from_fragment(std::string_view) { todo("key_from_fragment"); }
+std::vector<std::uint8_t> decrypt(const KeyBytes& key, const SealedBlob& blob) {
+  ensure_ready();
+  std::vector<std::uint8_t> combined;
+  combined.reserve(blob.ciphertext.size() + kTagSize);
+  combined.insert(combined.end(), blob.ciphertext.begin(), blob.ciphertext.end());
+  combined.insert(combined.end(), blob.tag.begin(), blob.tag.end());
 
-void wipe(KeyBytes&) { todo("wipe key"); }
+  std::vector<std::uint8_t> plain(std::max<std::size_t>(blob.ciphertext.size(), 1));
+  unsigned long long plain_len = 0;
+  const int rc = crypto_aead_aes256gcm_decrypt(
+      plain.data(), &plain_len, nullptr, combined.data(), combined.size(), nullptr, 0,
+      blob.nonce.data(), key.data());
+  sodium_memzero(combined.data(), combined.size());
+  if (rc != 0) {
+    sodium_memzero(plain.data(), plain.size());
+    auth_failed();
+  }
+  plain.resize(static_cast<std::size_t>(plain_len));
+  return plain;
+}
 
-void wipe(X25519Secret&) { todo("wipe secret"); }
+std::vector<std::uint8_t> serialize(const SealedBlob& blob) {
+  std::vector<std::uint8_t> bytes;
+  bytes.reserve(kNonceSize + blob.ciphertext.size() + kTagSize);
+  bytes.insert(bytes.end(), blob.nonce.begin(), blob.nonce.end());
+  bytes.insert(bytes.end(), blob.ciphertext.begin(), blob.ciphertext.end());
+  bytes.insert(bytes.end(), blob.tag.begin(), blob.tag.end());
+  return bytes;
+}
+
+SealedBlob deserialize(std::span<const std::uint8_t> bytes) {
+  if (bytes.size() < kNonceSize + kTagSize) {
+    throw std::runtime_error("sealed blob is too short");
+  }
+  SealedBlob blob;
+  std::copy_n(bytes.begin(), kNonceSize, blob.nonce.begin());
+  const auto cipher_len = bytes.size() - kNonceSize - kTagSize;
+  blob.ciphertext.assign(bytes.begin() + static_cast<std::ptrdiff_t>(kNonceSize),
+                         bytes.begin() + static_cast<std::ptrdiff_t>(kNonceSize + cipher_len));
+  std::copy_n(bytes.end() - static_cast<std::ptrdiff_t>(kTagSize), kTagSize, blob.tag.begin());
+  return blob;
+}
+
+KeyPair generate_x25519_keypair() {
+  ensure_ready();
+  KeyPair pair;
+  randombytes_buf(pair.secret_key.data(), pair.secret_key.size());
+  if (crypto_scalarmult_base(pair.public_key.data(), pair.secret_key.data()) != 0) {
+    wipe(pair.secret_key);
+    throw std::runtime_error("X25519 key generation failed");
+  }
+  return pair;
+}
+
+KeyBytes derive_session_key(const X25519Secret& my_secret, const X25519Public& peer_public) {
+  ensure_ready();
+  unsigned char shared[crypto_scalarmult_BYTES];
+  if (crypto_scalarmult(shared, my_secret.data(), peer_public.data()) != 0) {
+    throw std::runtime_error("X25519 key agreement failed");
+  }
+  KeyBytes session{};
+  crypto_generichash(session.data(), session.size(), shared, sizeof shared, nullptr, 0);
+  sodium_memzero(shared, sizeof shared);
+  return session;
+}
+
+SealedBlob wrap_key(const KeyBytes& session_key, const KeyBytes& note_key) {
+  return encrypt(session_key, note_key);
+}
+
+KeyBytes unwrap_key(const KeyBytes& session_key, const SealedBlob& wrapped) {
+  auto raw = decrypt(session_key, wrapped);
+  if (raw.size() != kKeySize) {
+    sodium_memzero(raw.data(), raw.size());
+    throw std::runtime_error("wrapped note key has the wrong length");
+  }
+  KeyBytes note_key{};
+  std::copy(raw.begin(), raw.end(), note_key.begin());
+  sodium_memzero(raw.data(), raw.size());
+  return note_key;
+}
+
+std::string key_to_fragment(const KeyBytes& key) {
+  ensure_ready();
+  const auto variant = sodium_base64_VARIANT_URLSAFE_NO_PADDING;
+  std::vector<char> encoded(sodium_base64_encoded_len(key.size(), variant));
+  sodium_bin2base64(encoded.data(), encoded.size(), key.data(), key.size(), variant);
+  return std::string(encoded.data());
+}
+
+KeyBytes key_from_fragment(std::string_view fragment) {
+  ensure_ready();
+  KeyBytes key{};
+  std::size_t written = 0;
+  const int rc = sodium_base642bin(key.data(), key.size(), fragment.data(), fragment.size(), nullptr,
+                                   &written, nullptr, sodium_base64_VARIANT_URLSAFE_NO_PADDING);
+  if (rc != 0 || written != key.size()) {
+    wipe(key);
+    throw std::runtime_error("invalid key fragment");
+  }
+  return key;
+}
+
+void wipe(std::span<std::uint8_t> bytes) {
+  if (!bytes.empty()) {
+    sodium_memzero(bytes.data(), bytes.size());
+  }
+}
 
 }  // namespace note_share::crypto

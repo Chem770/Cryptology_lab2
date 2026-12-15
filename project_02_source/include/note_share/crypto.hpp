@@ -55,7 +55,6 @@ KeyBytes unwrap_key(const KeyBytes& session_key, const SealedBlob& wrapped);
 std::string key_to_fragment(const KeyBytes& key);
 KeyBytes key_from_fragment(std::string_view fragment);
 
-void wipe(KeyBytes& key);
-void wipe(X25519Secret& secret);
+void wipe(std::span<std::uint8_t> bytes);
 
 }  // namespace note_share::crypto
