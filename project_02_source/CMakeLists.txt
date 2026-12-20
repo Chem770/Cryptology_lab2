@@ -22,5 +22,8 @@ target_include_directories(note_records PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inclu
 find_package(unofficial-sodium CONFIG REQUIRED)
 target_link_libraries(note_crypto PUBLIC unofficial-sodium::sodium)
 
+add_library(note_client src/client/cli.cpp)
+target_link_libraries(note_client PRIVATE note_crypto note_access)
+
 add_executable(note_share src/main.cpp)
-target_link_libraries(note_share PRIVATE note_crypto note_access note_keystore note_records)
+target_link_libraries(note_share PRIVATE note_client)
