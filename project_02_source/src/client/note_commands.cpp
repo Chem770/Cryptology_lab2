@@ -50,10 +50,6 @@ std::string note_path(std::string_view note_id) {
   return "/notes/" + encode_path_segment(note_id);
 }
 
-fs::path local_path(std::string_view utf8) {
-  return fs::path(std::u8string(utf8.begin(), utf8.end()));
-}
-
 std::array<std::uint8_t, 32> hash_ciphertext(std::span<const std::uint8_t> bytes) {
   std::array<std::uint8_t, 32> hash{};
   crypto_generichash(hash.data(), hash.size(), bytes.data(), bytes.size(), nullptr, 0);
@@ -69,16 +65,7 @@ std::string new_pending_id() {
 }
 
 std::optional<std::vector<std::uint8_t>> fetch_ciphertext(CommandContext& context, std::string_view note_id) {
-  const auto response = context.api.get(note_path(note_id), context.session.token());
-  if (!context.accept(response)) {
-    return std::nullopt;
-  }
-  const auto field = response.body.find("sealed_bytes");
-  if (field == response.body.end() || !field->is_string()) {
-    context.output << "Invalid encrypted note response from server.\n";
-    return std::nullopt;
-  }
-  return crypto::from_base64url(field->get_ref<const std::string&>());
+  return context.sealed_bytes(context.api.get(note_path(note_id), context.session.token()));
 }
 
 void list_notes(CommandContext& context) {
@@ -244,8 +231,7 @@ void download_note(CommandContext& context, std::string_view note_id, const fs::
     if (!sealed) {
       return;
     }
-    const PlainBytes plaintext{crypto::decrypt(*key, crypto::deserialize(*sealed))};
-    write_local_file(destination, plaintext.data, FileWriteMode::create);
+    write_decrypted_note(destination, *key, *sealed);
   } catch (const std::runtime_error&) {
     context.output << "Could not verify or save the downloaded note.\n";
     return;

@@ -94,6 +94,10 @@ struct LocalFileLock::State {
 LocalFileLock::LocalFileLock(const fs::path& path) : state_(std::make_unique<State>(path)) {}
 LocalFileLock::~LocalFileLock() = default;
 
+fs::path local_path(std::string_view utf8) {
+  return fs::path(std::u8string(utf8.begin(), utf8.end()));
+}
+
 void write_local_file(const fs::path& path, std::span<const std::uint8_t> bytes, FileWriteMode mode) {
   const bool creating = mode == FileWriteMode::create;
   std::array<unsigned char, 16> random{};
@@ -155,6 +159,18 @@ void write_local_file(const fs::path& path, std::span<const std::uint8_t> bytes,
     fs::remove(temporary, ignored);
     throw;
   }
+}
+
+void write_decrypted_note(const fs::path& path, const crypto::KeyBytes& key,
+                          std::span<const std::uint8_t> sealed) {
+  auto plaintext = crypto::decrypt(key, crypto::deserialize(sealed));
+  try {
+    write_local_file(path, plaintext, FileWriteMode::create);
+  } catch (...) {
+    crypto::wipe(plaintext);
+    throw;
+  }
+  crypto::wipe(plaintext);
 }
 
 }  // namespace note_share::client

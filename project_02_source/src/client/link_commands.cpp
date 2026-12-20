@@ -1,5 +1,6 @@
 #include "cli_commands.hpp"
 
+#include "local_file.hpp"
 #include "vault.hpp"
 
 #include <algorithm>
@@ -7,11 +8,18 @@
 #include <chrono>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 
 namespace note_share::client {
 namespace {
 
 constexpr std::int64_t kMaxViews = 1'000'000'000;
+constexpr std::size_t kFragmentLength = (crypto::kKeySize * 8 + 5) / 6;
+
+struct LinkKey {
+  crypto::KeyBytes value{};
+  ~LinkKey() { crypto::wipe(value); }
+};
 
 bool is_base64url(std::string_view value) {
   return !value.empty() && std::ranges::all_of(value, [](unsigned char ch) {
@@ -96,6 +104,83 @@ void revoke_link(CommandContext& context, std::string_view share_id) {
   context.output << "Revoked link: " << share_id << '\n';
 }
 
+std::optional<std::string_view> relative_link(CommandContext& context, std::string_view link) {
+  if (link.starts_with('/')) {
+    return link;
+  }
+  const auto scheme = link.find("://");
+  const auto path = scheme == link.npos ? link.npos : link.find('/', scheme + 3);
+  if (path == link.npos) {
+    context.output << "Invalid share link format.\n";
+    return std::nullopt;
+  }
+  try {
+    if (ApiClient(link.substr(0, path)).origin() == context.api.origin()) {
+      return link.substr(path);
+    }
+  } catch (const std::invalid_argument&) {
+    // Absolute share URLs must use an address supported by the API client.
+  }
+  context.output << "Share link belongs to a different server.\n";
+  return std::nullopt;
+}
+
+void open_link(CommandContext& context, std::string_view link, const std::filesystem::path& destination) {
+  const auto relative = relative_link(context, link);
+  if (!relative) {
+    return;
+  }
+  constexpr std::string_view route = "/s/";
+  constexpr std::string_view marker = "#k=";
+  const auto separator = relative->find(marker, route.size());
+  if (!relative->starts_with(route) || separator == relative->npos) {
+    context.output << "Invalid share link format.\n";
+    return;
+  }
+  const auto id = relative->substr(route.size(), separator - route.size());
+  const auto fragment = relative->substr(separator + marker.size());
+  if (!is_base64url(id) || fragment.size() != kFragmentLength || !is_base64url(fragment)) {
+    context.output << "Invalid share link format.\n";
+    return;
+  }
+  if (destination.filename().empty()) {
+    context.output << "An output file name is required.\n";
+    return;
+  }
+  if (std::filesystem::exists(destination)) {
+    context.output << "Output file already exists. Choose a different path.\n";
+    return;
+  }
+  if (!destination.parent_path().empty() && !std::filesystem::is_directory(destination.parent_path())) {
+    context.output << "Output directory does not exist.\n";
+    return;
+  }
+  LinkKey key;
+  try {
+    key.value = crypto::key_from_fragment(fragment);
+  } catch (const std::runtime_error&) {
+    context.output << "Could not decode the share link key.\n";
+    return;
+  }
+
+  const auto response = context.api.get(relative->substr(0, separator), context.session.token());
+  if (response.status == 403) {
+    context.output << "Link access denied by the server (HTTP 403).\n";
+    return;
+  }
+  try {
+    const auto sealed = context.sealed_bytes(response);
+    if (!sealed) {
+      return;
+    }
+    write_decrypted_note(destination, key.value, *sealed);
+  } catch (const std::runtime_error&) {
+    context.output << "Could not verify or save the shared note.\n";
+    return;
+  }
+  context.output << "Opened link: " << id << '\n';
+}
+
 }  // namespace
 
 bool handle_link_command(CommandContext& context, const std::vector<std::string>& args) {
@@ -106,6 +191,12 @@ bool handle_link_command(CommandContext& context, const std::vector<std::string>
       revoke_link(context, args[1]);
     } else {
       context.output << "Usage: revoke-link <share_id>\n";
+    }
+  } else if (args.front() == "open-link") {
+    if (args.size() == 3) {
+      open_link(context, args[1], local_path(args[2]));
+    } else {
+      context.output << "Usage: open-link <url> <output>\n";
     }
   } else {
     return false;

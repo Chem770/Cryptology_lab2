@@ -490,5 +490,98 @@ TEST_F(CliWorkflow, RevokesLinksOnlyWhenTheServerConfirms) {
   EXPECT_EQ(output.find("Revoked link: unconfirmed"), output.npos);
 }
 
+TEST_F(CliWorkflow, OpensLinkWithoutVaultAndKeepsFragmentOnTheClient) {
+  const std::vector<std::uint8_t> original{0, 1, 255, '\n'};
+  const auto key = crypto::generate_note_key();
+  const auto fragment = crypto::key_to_fragment(key);
+  const auto sealed = crypto::to_base64url(crypto::serialize(crypto::encrypt(key, original)));
+  std::atomic<int> requests{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/s/share-1", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.target, "/s/share-1");
+    EXPECT_TRUE(request.body.empty());
+    EXPECT_EQ(request.get_header_value("Authorization"), ++requests == 1 ? "" : "Bearer " + std::string(kToken));
+    response.set_content(nlohmann::json{{"sealed_bytes", sealed}}.dump(), "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto relative = "/s/share-1#k=" + fragment;
+  const auto anonymous = directory / "anonymous copy.bin";
+  const auto authenticated = directory / "signed-in copy.bin";
+  const auto output = execute(api, "open-link " + api.origin() + relative + " \"" +
+      anonymous.generic_string() + "\"\n" + sign_in() + "open-link " + relative + " \"" +
+      authenticated.generic_string() + "\"\nexit\n");
+  const std::string expected(original.begin(), original.end());
+  EXPECT_EQ(read_bytes(anonymous), expected);
+  EXPECT_EQ(read_bytes(authenticated), expected);
+  EXPECT_NE(output.find("Local vault is missing"), output.npos);
+  EXPECT_NE(output.find("Opened link: share-1"), output.npos);
+  EXPECT_EQ(output.find(fragment), output.npos);
+  EXPECT_EQ(requests.load(), 2);
+}
+
+TEST_F(CliWorkflow, RejectsInvalidLinksAndExistingOutputsBeforeRequestingAView) {
+  const auto key = crypto::generate_note_key();
+  const auto fragment = crypto::key_to_fragment(key);
+  const auto relative = "/s/share-1#k=" + fragment;
+  std::atomic<int> requests{0};
+  LoopbackServer host;
+  host.server.Get("/s/share-1", [&](const httplib::Request&, httplib::Response&) { ++requests; });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto copy = directory / "copy.bin";
+  const auto occupied = directory / "occupied.bin";
+  write_bytes(occupied, "keep me");
+  const auto output = execute(api,
+      "open-link " + api.origin() + "/s/share-1 \"" + copy.generic_string() + "\"\n" +
+      "open-link /s/share-1#k=short \"" + copy.generic_string() + "\"\n" +
+      "open-link " + api.origin() + "/s/share-1?query=true#k=" + fragment + " \"" + copy.generic_string() + "\"\n" +
+      "open-link http://192.0.2.1" + relative + " \"" + copy.generic_string() + "\"\n" +
+      "open-link " + relative + " \"\"\n" +
+      "open-link " + relative + " \"" + occupied.generic_string() + "\"\nexit\n");
+  EXPECT_NE(output.find("Invalid share link format"), output.npos);
+  EXPECT_NE(output.find("different server"), output.npos);
+  EXPECT_NE(output.find("An output file name is required"), output.npos);
+  EXPECT_NE(output.find("Output file already exists"), output.npos);
+  EXPECT_EQ(output.find(fragment), output.npos);
+  EXPECT_EQ(requests.load(), 0);
+  EXPECT_FALSE(fs::exists(copy));
+  EXPECT_EQ(read_bytes(occupied), "keep me");
+}
+
+TEST_F(CliWorkflow, DeniedLinksAndDamagedCiphertextDoNotCreateOutput) {
+  const auto key = crypto::generate_note_key();
+  const auto fragment = crypto::key_to_fragment(key);
+  auto sealed = crypto::serialize(crypto::encrypt(key, {}));
+  sealed.back() ^= 1;
+  const auto corrupt = crypto::to_base64url(sealed);
+  std::atomic<int> requests{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/s/denied", [&](const httplib::Request&, httplib::Response& response) {
+    ++requests;
+    response.status = 403;
+    response.set_content(R"({"error":"some refusal reason"})", "application/json");
+  });
+  host.server.Get("/s/damaged", [&](const httplib::Request&, httplib::Response& response) {
+    ++requests;
+    response.set_content(nlohmann::json{{"sealed_bytes", corrupt}}.dump(), "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto denied = directory / "denied.bin";
+  const auto damaged = directory / "damaged.bin";
+  const auto output = execute(api, sign_in() +
+      "open-link /s/denied#k=" + fragment + " \"" + denied.generic_string() + "\"\nstatus\n" +
+      "open-link /s/damaged#k=" + fragment + " \"" + damaged.generic_string() + "\"\nexit\n");
+  EXPECT_NE(output.find("Link access denied by the server (HTTP 403).\nnote-share> Signed in."), output.npos);
+  EXPECT_EQ(output.find("some refusal reason"), output.npos);
+  EXPECT_NE(output.find("Could not verify or save the shared note"), output.npos);
+  EXPECT_EQ(requests.load(), 2);
+  EXPECT_FALSE(fs::exists(denied));
+  EXPECT_FALSE(fs::exists(damaged));
+}
+
 }  // namespace
 }  // namespace note_share::client

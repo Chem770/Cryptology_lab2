@@ -14,6 +14,7 @@ struct CommandContext {
 
   bool require_login() const;
   bool accept(const ApiResponse& response) const;
+  std::optional<std::vector<std::uint8_t>> sealed_bytes(const ApiResponse& response) const;
   Vault* require_vault() const;
 };
 

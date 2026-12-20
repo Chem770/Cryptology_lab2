@@ -250,6 +250,18 @@ bool CommandContext::accept(const ApiResponse& response) const {
   return false;
 }
 
+std::optional<std::vector<std::uint8_t>> CommandContext::sealed_bytes(const ApiResponse& response) const {
+  if (!accept(response)) {
+    return std::nullopt;
+  }
+  const auto field = response.body.find("sealed_bytes");
+  if (field == response.body.end() || !field->is_string()) {
+    output << "Invalid encrypted note response from server.\n";
+    return std::nullopt;
+  }
+  return crypto::from_base64url(field->get_ref<const std::string&>());
+}
+
 Password::Password() : bytes_(kPasswordLimit) {}
 Password::Password(Password&& other) noexcept
     : bytes_(std::move(other.bytes_)), size_(std::exchange(other.size_, 0)) {}
@@ -402,6 +414,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       output << "Commands: register <account>, login <account>, vault init, list, delete <note_id>, "
                 "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
                 "share-link <note_id> <ttl_seconds> [max_views] [--require-auth], revoke-link <share_id>, "
+                "open-link <url> <output>, "
                 "status, logout, help, exit\n";
     }
   }
