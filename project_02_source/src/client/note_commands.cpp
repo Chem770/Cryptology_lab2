@@ -5,7 +5,6 @@
 
 #include <sodium.h>
 
-#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -37,13 +36,6 @@ std::string display_text(std::string value) {
     }
   }
   return value;
-}
-
-bool is_note_id(std::string_view id) {
-  return !id.empty() && std::ranges::all_of(id, [](unsigned char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-           (ch >= '0' && ch <= '9') || ch == '-' || ch == '_';
-  });
 }
 
 std::string note_path(std::string_view note_id) {
@@ -175,7 +167,7 @@ void upload_note(CommandContext& context, const fs::path& path) {
     return;
   }
   const auto id = response.body.find("note_id");
-  if (id == response.body.end() || !id->is_string() || !is_note_id(id->get_ref<const std::string&>())) {
+  if (id == response.body.end() || !id->is_string() || !is_base64url(id->get_ref<const std::string&>())) {
     context.output << "Upload result is unknown. Pending upload kept: " << pending_id << '\n';
     return;
   }

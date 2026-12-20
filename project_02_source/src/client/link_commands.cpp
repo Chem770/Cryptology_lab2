@@ -3,7 +3,6 @@
 #include "local_file.hpp"
 #include "vault.hpp"
 
-#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <iostream>
@@ -20,13 +19,6 @@ struct LinkKey {
   crypto::KeyBytes value{};
   ~LinkKey() { crypto::wipe(value); }
 };
-
-bool is_base64url(std::string_view value) {
-  return !value.empty() && std::ranges::all_of(value, [](unsigned char ch) {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-           (ch >= '0' && ch <= '9') || ch == '-' || ch == '_';
-  });
-}
 
 std::optional<std::int64_t> parse_integer(std::string_view text) {
   std::int64_t value = 0;

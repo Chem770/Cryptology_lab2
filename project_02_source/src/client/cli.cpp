@@ -237,6 +237,13 @@ bool CommandContext::require_login() const {
   return true;
 }
 
+bool is_base64url(std::string_view value) {
+  return !value.empty() && std::ranges::all_of(value, [](unsigned char ch) {
+    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+           (ch >= '0' && ch <= '9') || ch == '-' || ch == '_';
+  });
+}
+
 bool CommandContext::accept(const ApiResponse& response) const {
   if (response) {
     return true;
@@ -394,6 +401,14 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       output << "Could not complete the link operation.\n";
       continue;
     }
+    try {
+      if (handle_grant_command(context, *args)) {
+        continue;
+      }
+    } catch (const std::exception&) {
+      output << "Could not complete the account sharing operation.\n";
+      continue;
+    }
     if (command != "help" && command != "status" && command != "logout" && command != "exit") {
       output << "Unknown command. Type help.\n";
       continue;
@@ -415,6 +430,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
                 "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
                 "share-link <note_id> <ttl_seconds> [max_views] [--require-auth], revoke-link <share_id>, "
                 "open-link <url> <output>, "
+                "share-user <note_id> <recipient>, "
                 "status, logout, help, exit\n";
     }
   }
