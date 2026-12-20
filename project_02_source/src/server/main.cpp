@@ -1,12 +1,3 @@
-// Person 3: HTTP server.
-// File nay chi nhan request, kiem tra dau vao, roi goi ham co san:
-//   auth.hpp        (nguoi 2)  hash_password, verify_password, issue_token, authenticate_header
-//   note_store.hpp  NoteStore
-//   share_store.hpp ShareStore
-//   share_link.hpp  access_allowed
-//   key_store.hpp   KeyStore
-//   crypto.hpp      to_base64url, from_base64url
-// Khong viet kho, khong viet ma hoa. Server khong bao gio thay plaintext hay khoa ghi chu.
 
 #include "note_share/auth.hpp"
 #include "note_share/crypto.hpp"

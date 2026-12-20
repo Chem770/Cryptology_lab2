@@ -1,5 +1,3 @@
-// Person 3. Bon test nay lap lai dung thu tu goi cua cac handler trong
-// src/server/main.cpp (NoteStore, ShareStore, access_allowed), khong mo cong mang.
 
 #include "note_share/note_store.hpp"
 #include "note_share/share_link.hpp"
