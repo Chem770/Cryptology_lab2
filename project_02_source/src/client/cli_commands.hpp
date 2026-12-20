@@ -19,5 +19,6 @@ struct CommandContext {
 
 void initialize_vault(CommandContext& context);
 bool handle_note_command(CommandContext& context, const std::vector<std::string>& args);
+bool handle_link_command(CommandContext& context, const std::vector<std::string>& args);
 
 }  // namespace note_share::client

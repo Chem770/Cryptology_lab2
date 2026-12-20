@@ -3,6 +3,7 @@
 #include "client_test_support.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -427,6 +428,66 @@ TEST_F(CliWorkflow, RepeatsVaultHintAndStillListsWhenVaultIsMissing) {
   ASSERT_NE(first, output.npos);
   EXPECT_NE(output.find(hint, first + hint.size()), output.npos);
   EXPECT_NE(output.find("No notes."), output.npos);
+}
+
+TEST_F(CliWorkflow, CreatesShareLinkWithServerRulesAndKeepsKeyOutOfRequest) {
+  std::atomic<int> requests{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Post("/notes/note-1/shares", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    const auto body = nlohmann::json::parse(request.body);
+    EXPECT_EQ(body.size(), 3u);
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    EXPECT_GE(body.at("expires_at_unix").get<std::int64_t>(), now + 115);
+    EXPECT_LE(body.at("expires_at_unix").get<std::int64_t>(), now + 120);
+    const bool default_limit = ++requests == 2;
+    EXPECT_EQ(body.at("max_views"), default_limit ? 0 : 3);
+    EXPECT_EQ(body.at("require_auth"), default_limit);
+    response.set_content(R"({"share_id":"share-1"})", "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto key = crypto::generate_note_key();
+  {
+    const auto vault = Vault::create(Vault::profile_path(directory, api.origin(), "alice"), kPassword);
+    vault->add_pending_upload("pending", {key, {}});
+    vault->attach_note_key("pending", "note-1");
+  }
+  const auto output = execute(api, sign_in() + "share-link note-1 0\nshare-link note-1 120 -1\n"
+      "share-link note-1 9223372036854775807\nshare-link other 120\n"
+      "share-link note-1 120 3\nshare-link note-1 120 --require-auth\nexit\n");
+  EXPECT_EQ(requests.load(), 2);
+  EXPECT_NE(output.find("positive number of seconds"), output.npos);
+  EXPECT_NE(output.find("View limit"), output.npos);
+  EXPECT_NE(output.find("local key for this note is missing"), output.npos);
+  EXPECT_NE(output.find("Share link: " + api.origin() + "/s/share-1#k=" + crypto::key_to_fragment(key)), output.npos);
+}
+
+TEST_F(CliWorkflow, RevokesLinksOnlyWhenTheServerConfirms) {
+  std::atomic<int> requests{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Delete(R"(/shares/([^/]+))", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    ++requests;
+    const auto share = request.matches[1].str();
+    if (share == "missing") {
+      response.status = 404;
+      response.set_content("{}", "application/json");
+    } else {
+      response.set_content(share == "confirmed" ? R"({"revoked":true})" : "{}", "application/json");
+    }
+  });
+  host.start();
+  const auto output = execute(ApiClient(host.origin()), sign_in() +
+      "revoke-link missing\nrevoke-link unconfirmed\nrevoke-link confirmed\nrevoke-link /other\nexit\n");
+  EXPECT_EQ(requests.load(), 3);
+  EXPECT_NE(output.find("HTTP 404"), output.npos);
+  EXPECT_NE(output.find("did not confirm link revocation"), output.npos);
+  EXPECT_NE(output.find("Revoked link: confirmed"), output.npos);
+  EXPECT_EQ(output.find("Revoked link: unconfirmed"), output.npos);
 }
 
 }  // namespace

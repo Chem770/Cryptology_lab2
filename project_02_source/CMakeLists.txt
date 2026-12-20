@@ -28,6 +28,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(note_client
   src/client/api_client.cpp
   src/client/cli.cpp
+  src/client/link_commands.cpp
   src/client/local_file.cpp
   src/client/note_commands.cpp
   src/client/vault.cpp

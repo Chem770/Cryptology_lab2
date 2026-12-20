@@ -374,6 +374,14 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       output << "Could not complete the note operation.\n";
       continue;
     }
+    try {
+      if (handle_link_command(context, *args)) {
+        continue;
+      }
+    } catch (const std::exception&) {
+      output << "Could not complete the link operation.\n";
+      continue;
+    }
     if (command != "help" && command != "status" && command != "logout" && command != "exit") {
       output << "Unknown command. Type help.\n";
       continue;
@@ -393,6 +401,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
     } else {
       output << "Commands: register <account>, login <account>, vault init, list, delete <note_id>, "
                 "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
+                "share-link <note_id> <ttl_seconds> [max_views] [--require-auth], revoke-link <share_id>, "
                 "status, logout, help, exit\n";
     }
   }
