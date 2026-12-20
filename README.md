@@ -6,6 +6,8 @@
 
 Ngôn ngữ: C++20. Thư viện mã hóa: [libsodium](https://libsodium.gitbook.io/). Các thư viện khai báo trong `vcpkg.json`.
 
+[Hướng dẫn demo CLI với hai tài khoản trên Windows](docs/cli-demo.md)
+
 ## Hợp đồng công việc
 
 Đổi chữ ký hàm thì báo cả nhóm trước. Chi tiết request nằm ở `docs/api-contract.md`.
