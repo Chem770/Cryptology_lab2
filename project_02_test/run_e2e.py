@@ -104,7 +104,8 @@ def run(server, test, scratch_root):
                 if test is None:
                     return 0
                 return subprocess.run(
-                    [test], cwd=scratch, env=environment, timeout=90, creationflags=flags,
+                    [test], cwd=scratch, env=environment, timeout=90,
+                    stdout=sys.stdout, stderr=sys.stderr, creationflags=flags,
                 ).returncode
             finally:
                 stop_server(process)
