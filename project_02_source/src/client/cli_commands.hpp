@@ -14,12 +14,15 @@ struct CommandContext {
 
   bool require_login() const;
   bool accept(const ApiResponse& response) const;
+  bool can_create_output(const std::filesystem::path& path) const;
   std::optional<std::vector<std::uint8_t>> sealed_bytes(const ApiResponse& response) const;
+  std::optional<std::vector<std::uint8_t>> sealed_bytes(const nlohmann::json& object) const;
   Vault* require_vault() const;
 };
 
 void initialize_vault(CommandContext& context);
 bool is_base64url(std::string_view value);
+std::string display_text(std::string_view value);
 bool handle_note_command(CommandContext& context, const std::vector<std::string>& args);
 bool handle_link_command(CommandContext& context, const std::vector<std::string>& args);
 bool handle_grant_command(CommandContext& context, const std::vector<std::string>& args);

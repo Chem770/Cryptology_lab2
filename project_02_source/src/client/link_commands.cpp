@@ -135,16 +135,7 @@ void open_link(CommandContext& context, std::string_view link, const std::filesy
     context.output << "Invalid share link format.\n";
     return;
   }
-  if (destination.filename().empty()) {
-    context.output << "An output file name is required.\n";
-    return;
-  }
-  if (std::filesystem::exists(destination)) {
-    context.output << "Output file already exists. Choose a different path.\n";
-    return;
-  }
-  if (!destination.parent_path().empty() && !std::filesystem::is_directory(destination.parent_path())) {
-    context.output << "Output directory does not exist.\n";
+  if (!context.can_create_output(destination)) {
     return;
   }
   LinkKey key;

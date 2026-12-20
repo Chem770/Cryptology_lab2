@@ -28,16 +28,6 @@ struct LocalUpload {
   ~LocalUpload() { crypto::wipe(pending.key); }
 };
 
-std::string display_text(std::string value) {
-  for (auto& ch : value) {
-    const auto byte = static_cast<unsigned char>(ch);
-    if (byte < 0x20 || byte == 0x7f) {
-      ch = '?';
-    }
-  }
-  return value;
-}
-
 std::string note_path(std::string_view note_id) {
   return "/notes/" + encode_path_segment(note_id);
 }
@@ -84,8 +74,8 @@ void list_notes(CommandContext& context) {
       context.output << "Invalid note entry from server.\n";
       return;
     }
-    context.output << display_text(id->get<std::string>()) << '\t'
-                   << display_text(name->get<std::string>()) << '\n';
+    context.output << display_text(id->get_ref<const std::string&>()) << '\t'
+                   << display_text(name->get_ref<const std::string&>()) << '\n';
   }
 }
 
@@ -102,7 +92,7 @@ void delete_note(CommandContext& context, std::string_view note_id) {
     context.output << "The server did not confirm deletion.\n";
     return;
   }
-  context.output << "Deleted note: " << display_text(std::string(note_id)) << '\n';
+  context.output << "Deleted note: " << display_text(note_id) << '\n';
   if (auto* vault = context.session.vault()) {
     try {
       vault->remove_note_key(note_id);
@@ -201,7 +191,7 @@ void attach_upload(CommandContext& context, std::string_view pending_id, std::st
     return;
   }
   vault->attach_note_key(pending_id, note_id);
-  context.output << "Local key attached: " << display_text(std::string(note_id)) << '\n';
+  context.output << "Local key attached: " << display_text(note_id) << '\n';
 }
 
 void download_note(CommandContext& context, std::string_view note_id, const fs::path& destination) {
@@ -228,7 +218,7 @@ void download_note(CommandContext& context, std::string_view note_id, const fs::
     context.output << "Could not verify or save the downloaded note.\n";
     return;
   }
-  context.output << "Downloaded note: " << display_text(std::string(note_id)) << '\n';
+  context.output << "Downloaded note: " << display_text(note_id) << '\n';
 }
 
 }  // namespace

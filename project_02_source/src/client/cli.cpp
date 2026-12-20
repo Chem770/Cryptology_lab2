@@ -244,6 +244,17 @@ bool is_base64url(std::string_view value) {
   });
 }
 
+std::string display_text(std::string_view value) {
+  std::string text(value);
+  for (auto& ch : text) {
+    const auto byte = static_cast<unsigned char>(ch);
+    if (byte < 0x20 || byte == 0x7f) {
+      ch = '?';
+    }
+  }
+  return text;
+}
+
 bool CommandContext::accept(const ApiResponse& response) const {
   if (response) {
     return true;
@@ -257,12 +268,29 @@ bool CommandContext::accept(const ApiResponse& response) const {
   return false;
 }
 
-std::optional<std::vector<std::uint8_t>> CommandContext::sealed_bytes(const ApiResponse& response) const {
-  if (!accept(response)) {
-    return std::nullopt;
+bool CommandContext::can_create_output(const std::filesystem::path& path) const {
+  if (path.filename().empty()) {
+    output << "An output file name is required.\n";
+    return false;
   }
-  const auto field = response.body.find("sealed_bytes");
-  if (field == response.body.end() || !field->is_string()) {
+  if (std::filesystem::exists(path)) {
+    output << "Output file already exists. Choose a different path.\n";
+    return false;
+  }
+  if (!path.parent_path().empty() && !std::filesystem::is_directory(path.parent_path())) {
+    output << "Output directory does not exist.\n";
+    return false;
+  }
+  return true;
+}
+
+std::optional<std::vector<std::uint8_t>> CommandContext::sealed_bytes(const ApiResponse& response) const {
+  return accept(response) ? sealed_bytes(response.body) : std::nullopt;
+}
+
+std::optional<std::vector<std::uint8_t>> CommandContext::sealed_bytes(const nlohmann::json& object) const {
+  const auto field = object.find("sealed_bytes");
+  if (field == object.end() || !field->is_string()) {
     output << "Invalid encrypted note response from server.\n";
     return std::nullopt;
   }
@@ -430,7 +458,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
                 "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
                 "share-link <note_id> <ttl_seconds> [max_views] [--require-auth], revoke-link <share_id>, "
                 "open-link <url> <output>, "
-                "share-user <note_id> <recipient>, "
+                "share-user <note_id> <recipient>, inbox, receive <grant_id> <output>, "
                 "status, logout, help, exit\n";
     }
   }

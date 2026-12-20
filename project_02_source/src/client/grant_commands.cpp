@@ -1,5 +1,6 @@
 #include "cli_commands.hpp"
 
+#include "local_file.hpp"
 #include "vault.hpp"
 
 #include <algorithm>
@@ -8,6 +9,13 @@
 
 namespace note_share::client {
 namespace {
+
+constexpr auto kWrappedKeySize = crypto::kNonceSize + crypto::kKeySize + crypto::kTagSize;
+
+struct ReceivedKey {
+  crypto::KeyBytes value{};
+  ~ReceivedKey() { crypto::wipe(value); }
+};
 
 const std::string* text_field(const nlohmann::json& object, std::string_view name) {
   const auto field = object.find(name);
@@ -82,16 +90,125 @@ void share_user(CommandContext& context, std::string_view note_id, const std::st
   context.output << "Shared note. Grant ID: " << *grant << '\n';
 }
 
+const nlohmann::json* grant_rows(CommandContext& context, const ApiResponse& response) {
+  if (!context.accept(response)) {
+    return nullptr;
+  }
+  const auto rows = response.body.find("grants");
+  if (rows == response.body.end() || !rows->is_array()) {
+    context.output << "Invalid inbox response from server.\n";
+    return nullptr;
+  }
+  return &*rows;
+}
+
+void list_inbox(CommandContext& context) {
+  if (!context.require_login()) {
+    return;
+  }
+  const auto response = context.api.get("/grants", context.session.token());
+  const auto* rows = grant_rows(context, response);
+  if (!rows) {
+    return;
+  }
+  if (rows->empty()) {
+    context.output << "No shared notes.\n";
+    return;
+  }
+  for (const auto& row : *rows) {
+    const auto* id = text_field(row, "grant_id");
+    if (!id || !is_base64url(*id)) {
+      context.output << "Invalid grant entry from server.\n";
+      continue;
+    }
+    context.output << *id;
+    if (const auto* sender = text_field(row, "sender_id")) {
+      context.output << '\t' << display_text(*sender);
+    }
+    if (const auto* filename = text_field(row, "filename")) {
+      context.output << '\t' << display_text(*filename);
+    }
+    context.output << '\n';
+  }
+}
+
+void receive_grant(CommandContext& context, std::string_view grant_id, const std::filesystem::path& destination) {
+  const auto* vault = context.require_vault();
+  if (!vault) {
+    return;
+  }
+  if (!is_base64url(grant_id)) {
+    context.output << "Invalid grant ID.\n";
+    return;
+  }
+  if (!context.can_create_output(destination)) {
+    return;
+  }
+
+  const auto response = context.api.get("/grants", context.session.token());
+  const auto* rows = grant_rows(context, response);
+  if (!rows) {
+    return;
+  }
+  const auto row = std::ranges::find_if(*rows, [grant_id](const auto& grant) {
+    const auto* id = text_field(grant, "grant_id");
+    return id && *id == grant_id;
+  });
+  if (row == rows->end()) {
+    context.output << "Grant not found in this inbox.\n";
+    return;
+  }
+  const auto sender = public_key(*row, "sender_public");
+  const auto* wrapped = text_field(*row, "wrapped_key");
+  if (!sender || !wrapped || wrapped->size() != (kWrappedKeySize * 8 + 5) / 6 ||
+      !is_base64url(*wrapped)) {
+    context.output << "Invalid shared key package from server.\n";
+    return;
+  }
+
+  ReceivedKey key;
+  try {
+    key.value = crypto::open_note_key(vault->key_pair().secret_key, *sender, crypto::from_base64url(*wrapped));
+  } catch (const std::runtime_error&) {
+    context.output << "Could not open the wrapped note key with this vault.\n";
+    return;
+  }
+  try {
+    const auto sealed = context.sealed_bytes(*row);
+    if (!sealed) {
+      return;
+    }
+    write_decrypted_note(destination, key.value, *sealed);
+  } catch (const std::runtime_error&) {
+    context.output << "Could not verify or save the shared note.\n";
+    return;
+  }
+  context.output << "Received grant: " << grant_id << '\n';
+}
+
 }  // namespace
 
 bool handle_grant_command(CommandContext& context, const std::vector<std::string>& args) {
-  if (args.front() != "share-user") {
-    return false;
-  }
-  if (args.size() == 3) {
-    share_user(context, args[1], args[2]);
+  if (args.front() == "share-user") {
+    if (args.size() == 3) {
+      share_user(context, args[1], args[2]);
+    } else {
+      context.output << "Usage: share-user <note_id> <recipient>\n";
+    }
+  } else if (args.front() == "inbox") {
+    if (args.size() == 1) {
+      list_inbox(context);
+    } else {
+      context.output << "Usage: inbox\n";
+    }
+  } else if (args.front() == "receive") {
+    if (args.size() == 3) {
+      receive_grant(context, args[1], local_path(args[2]));
+    } else {
+      context.output << "Usage: receive <grant_id> <output>\n";
+    }
   } else {
-    context.output << "Usage: share-user <note_id> <recipient>\n";
+    return false;
   }
   return true;
 }
