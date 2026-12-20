@@ -174,5 +174,78 @@ TEST_F(CliWorkflow, VaultInitializationRequiresConfirmationBeforeReplacingPublic
   EXPECT_EQ(Vault::open(path, kPassword)->key_pair().public_key, local_key);
 }
 
+TEST_F(CliWorkflow, ListsAndDeletesNotesWithNoLocalVault) {
+  std::atomic<bool> deleted{false};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/notes", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    response.set_content(deleted ? R"({"notes":[]})" :
+                         R"({"notes":[{"note_id":"note-1","filename":"a note.txt"}]})", "application/json");
+  });
+  host.server.Delete("/notes/note-1", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    deleted = true;
+    response.set_content(R"({"deleted":true})", "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto output = execute(api, sign_in() + "list\ndelete note-1\nlist\nexit\n");
+  EXPECT_NE(output.find("note-1\ta note.txt"), output.npos);
+  EXPECT_NE(output.find("Deleted note: note-1"), output.npos);
+  EXPECT_NE(output.find("No notes."), output.npos);
+  EXPECT_FALSE(std::filesystem::exists(Vault::profile_path(directory, api.origin(), "alice")));
+}
+
+TEST_F(CliWorkflow, PreservesKeysWhenDeletionIsRefusedOrUnconfirmed) {
+  LoopbackServer host;
+  login_route(host);
+  host.server.Delete("/notes/refused", [](const httplib::Request&, httplib::Response& response) {
+    response.status = 403;
+    response.set_content(R"({"error":"refused"})", "application/json");
+  });
+  host.server.Delete("/notes/unclear", [](const httplib::Request&, httplib::Response& response) {
+    response.set_content("{}", "application/json");
+  });
+  host.server.Delete("/notes/confirmed", [](const httplib::Request&, httplib::Response& response) {
+    response.set_content(R"({"deleted":true})", "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto path = Vault::profile_path(directory, api.origin(), "alice");
+  auto vault = Vault::create(path, kPassword);
+  for (const auto id : {"refused", "unclear", "confirmed"}) {
+    vault->add_pending_upload(id, {});
+    vault->attach_note_key(id, id);
+  }
+  vault.reset();
+
+  const auto output = execute(api, sign_in() + "delete refused\ndelete unclear\ndelete confirmed\nexit\n");
+  EXPECT_NE(output.find("HTTP 403"), output.npos);
+  EXPECT_NE(output.find("did not confirm deletion"), output.npos);
+  EXPECT_NE(output.find("Deleted note: confirmed"), output.npos);
+  vault = Vault::open(path, kPassword);
+  ASSERT_TRUE(vault);
+  EXPECT_NE(vault->find_note_key("refused"), nullptr);
+  EXPECT_NE(vault->find_note_key("unclear"), nullptr);
+  EXPECT_EQ(vault->find_note_key("confirmed"), nullptr);
+}
+
+TEST_F(CliWorkflow, ExpiredSessionDoesNotRetryProtectedCommands) {
+  std::atomic<int> calls{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/notes", [&](const httplib::Request&, httplib::Response& response) {
+    ++calls;
+    response.status = 401;
+    response.set_content("{}", "application/json");
+  });
+  host.start();
+  const auto output = execute(ApiClient(host.origin()), sign_in() + "list\nlist\nexit\n");
+  EXPECT_NE(output.find("Sign in again."), output.npos);
+  EXPECT_NE(output.find("Sign in first"), output.npos);
+  EXPECT_EQ(calls.load(), 1);
+}
+
 }  // namespace
 }  // namespace note_share::client

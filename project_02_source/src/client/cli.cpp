@@ -366,6 +366,14 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       }
       continue;
     }
+    try {
+      if (handle_note_command(context, *args)) {
+        continue;
+      }
+    } catch (const std::exception&) {
+      output << "Could not complete the note operation.\n";
+      continue;
+    }
     if (command != "help" && command != "status" && command != "logout" && command != "exit") {
       output << "Unknown command. Type help.\n";
       continue;
@@ -383,7 +391,8 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
     } else if (command == "status") {
       output << (session.token().empty() ? "Signed out.\n" : "Signed in.\n");
     } else {
-      output << "Commands: register <account>, login <account>, vault init, status, logout, help, exit\n";
+      output << "Commands: register <account>, login <account>, vault init, list, delete <note_id>, "
+                "status, logout, help, exit\n";
     }
   }
   session.clear();
