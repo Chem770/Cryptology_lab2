@@ -1,23 +1,16 @@
 #include "vault.hpp"
 
+#include "local_file.hpp"
+
 #include <sodium.h>
 
 #include <algorithm>
-#include <cerrno>
 #include <cstdlib>
 #include <fstream>
 #include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <fcntl.h>
-#include <sys/file.h>
-#include <unistd.h>
-#endif
 
 namespace note_share::client {
 namespace {
@@ -41,124 +34,6 @@ using Header = std::array<std::uint8_t, kHeaderSize>;
 void initialize_sodium() {
   if (sodium_init() < 0) {
     throw std::runtime_error("Could not initialize libsodium for the vault.");
-  }
-}
-
-class NativeFile {
- public:
-#ifdef _WIN32
-  using Handle = HANDLE;
-  static inline const Handle invalid = INVALID_HANDLE_VALUE;
-#else
-  using Handle = int;
-  static constexpr Handle invalid = -1;
-#endif
-
-  explicit NativeFile(Handle handle) : handle_(handle) {}
-  ~NativeFile() { close(); }
-  NativeFile(const NativeFile&) = delete;
-  NativeFile& operator=(const NativeFile&) = delete;
-
-  Handle get() const { return handle_; }
-  bool valid() const { return handle_ != invalid; }
-  bool close() {
-    if (!valid()) {
-      return true;
-    }
-    const auto handle = std::exchange(handle_, invalid);
-#ifdef _WIN32
-    return CloseHandle(handle) != 0;
-#else
-    return ::close(handle) == 0;
-#endif
-  }
-
- private:
-  Handle handle_;
-};
-
-NativeFile::Handle lock_handle(fs::path path) {
-  // Leave the lock file in place so every process locks the same file.
-  path += ".lock";
-#ifdef _WIN32
-  const auto lock = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                                OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (lock == NativeFile::invalid) {
-    if (GetLastError() == ERROR_SHARING_VIOLATION) {
-      throw std::runtime_error("This vault is already open.");
-    }
-    throw std::runtime_error("Could not open the vault lock.");
-  }
-#else
-  const auto lock = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
-  if (lock < 0) {
-    throw std::runtime_error("Could not open the vault lock.");
-  }
-  if (flock(lock, LOCK_EX | LOCK_NB) != 0) {
-    const auto error = errno;
-    ::close(lock);
-    if (error == EWOULDBLOCK || error == EAGAIN) {
-      throw std::runtime_error("This vault is already open.");
-    }
-    throw std::runtime_error("Could not lock the vault.");
-  }
-#endif
-  return lock;
-}
-
-void write_atomic(const fs::path& path, std::span<const std::uint8_t> bytes, bool creating) {
-  std::array<unsigned char, 16> random{};
-  randombytes_buf(random.data(), random.size());
-  std::array<char, 33> suffix{};
-  sodium_bin2hex(suffix.data(), suffix.size(), random.data(), random.size());
-  const auto temporary = path.parent_path() / (std::string(".vault-") + suffix.data() + ".tmp");
-#ifdef _WIN32
-  NativeFile file(CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
-                              FILE_ATTRIBUTE_NORMAL, nullptr));
-#else
-  NativeFile file(::open(temporary.c_str(), O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, 0600));
-#endif
-  if (!file.valid()) {
-    throw std::runtime_error("Could not create a temporary vault file.");
-  }
-
-  try {
-#ifdef _WIN32
-    DWORD written = 0;
-    if (!WriteFile(file.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) ||
-        written != bytes.size() || !FlushFileBuffers(file.get()) || !file.close() ||
-        !MoveFileExW(temporary.c_str(), path.c_str(),
-                     MOVEFILE_WRITE_THROUGH | (creating ? 0 : MOVEFILE_REPLACE_EXISTING))) {
-      throw std::runtime_error("Could not save the vault.");
-    }
-#else
-    while (!bytes.empty()) {
-      const auto written = ::write(file.get(), bytes.data(), bytes.size());
-      if (written < 0 && errno == EINTR) {
-        continue;
-      }
-      if (written <= 0) {
-        throw std::runtime_error("Could not write the vault.");
-      }
-      bytes = bytes.subspan(static_cast<std::size_t>(written));
-    }
-    if (fsync(file.get()) != 0 || !file.close()) {
-      throw std::runtime_error("Could not flush the vault.");
-    }
-    if (creating) {
-      if (::link(temporary.c_str(), path.c_str()) != 0) {
-        throw std::runtime_error("Could not create the vault.");
-      }
-      (void) ::unlink(temporary.c_str());
-    } else {
-      fs::rename(temporary, path);
-    }
-#endif
-  } catch (...) {
-    file.close();
-    std::error_code ignored;
-    fs::remove(temporary, ignored);
-    throw;
   }
 }
 
@@ -317,7 +192,7 @@ struct Vault::Data {
 };
 
 struct Vault::State {
-  explicit State(const fs::path& filename) : path(filename), lock(lock_handle(path)) {}
+  explicit State(const fs::path& filename) : path(filename), lock(path) {}
   ~State() { crypto::wipe(key); }
 
   void derive_key(std::string_view password) {
@@ -339,11 +214,11 @@ struct Vault::State {
             header.data(), header.size(), nullptr, header.data() + kNonceOffset, key.data()) != 0) {
       throw std::runtime_error("Could not encrypt the vault.");
     }
-    write_atomic(path, bytes, creating);
+    write_local_file(path, bytes, creating ? FileWriteMode::create : FileWriteMode::replace);
   }
 
   fs::path path;
-  NativeFile lock;
+  LocalFileLock lock;
   Header header{};
   std::array<std::uint8_t, crypto_aead_xchacha20poly1305_ietf_KEYBYTES> key{};
   std::unique_ptr<Data> data = std::make_unique<Data>();

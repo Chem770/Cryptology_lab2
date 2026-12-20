@@ -392,6 +392,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       output << (session.token().empty() ? "Signed out.\n" : "Signed in.\n");
     } else {
       output << "Commands: register <account>, login <account>, vault init, list, delete <note_id>, "
+                "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
                 "status, logout, help, exit\n";
     }
   }

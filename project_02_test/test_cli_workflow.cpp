@@ -3,6 +3,9 @@
 #include "client_test_support.hpp"
 
 #include <atomic>
+#include <fstream>
+#include <iterator>
+#include <map>
 #include <mutex>
 #include <sstream>
 
@@ -11,7 +14,19 @@ namespace {
 
 constexpr std::string_view kPassword = "demo workflow password";
 constexpr std::string_view kToken = "demo-workflow-token";
+namespace fs = std::filesystem;
 using test::LoopbackServer;
+
+void write_bytes(const fs::path& path, std::string_view bytes) {
+  std::ofstream output(path, std::ios::binary);
+  ASSERT_TRUE(output.write(bytes.data(), static_cast<std::streamsize>(bytes.size())));
+}
+
+std::string read_bytes(const fs::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  EXPECT_TRUE(input.is_open());
+  return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
 
 class CliWorkflow : public test::LocalProfileTest {
  protected:
@@ -245,6 +260,173 @@ TEST_F(CliWorkflow, ExpiredSessionDoesNotRetryProtectedCommands) {
   EXPECT_NE(output.find("Sign in again."), output.npos);
   EXPECT_NE(output.find("Sign in first"), output.npos);
   EXPECT_EQ(calls.load(), 1);
+}
+
+TEST_F(CliWorkflow, UploadsBinaryAndEmptyFilesAndDownloadsAfterRestart) {
+  const std::string binary("\0\x01\xff\r\nfile\0", 10);
+  write_bytes(directory / "binary file.bin", binary);
+  write_bytes(directory / "empty file.bin", "");
+  std::mutex note_lock;
+  std::map<std::string, std::string> sealed_notes;
+  LoopbackServer host;
+  login_route(host);
+  host.server.Post("/notes", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    const auto body = nlohmann::json::parse(request.body);
+    EXPECT_EQ(body.size(), 2u);
+    const auto filename = body.at("filename").get<std::string>();
+    EXPECT_TRUE(filename == "binary file.bin" || filename == "empty file.bin");
+    const auto note_id = filename.starts_with("binary") ? "binary-note" : "empty-note";
+    const auto sealed = body.at("sealed_bytes").get<std::string>();
+    EXPECT_NE(sealed, crypto::to_base64url(
+                          {reinterpret_cast<const std::uint8_t*>(binary.data()), binary.size()}));
+    std::lock_guard guard(note_lock);
+    sealed_notes.emplace(note_id, sealed);
+    response.set_content(nlohmann::json{{"note_id", note_id}}.dump(), "application/json");
+  });
+  host.server.Get(R"(/notes/([^/]+))", [&](const httplib::Request& request, httplib::Response& response) {
+    std::lock_guard guard(note_lock);
+    const auto id = request.matches[1].str();
+    auto sealed = sealed_notes.at(id == "damaged-note" ? "binary-note" : id);
+    if (id == "damaged-note") {
+      auto bytes = crypto::from_base64url(sealed);
+      bytes.back() ^= 1;
+      sealed = crypto::to_base64url(bytes);
+    }
+    response.set_content(nlohmann::json{{"note_id", id}, {"sealed_bytes", sealed}}.dump(), "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto vault_path = Vault::profile_path(directory, api.origin(), "alice");
+  (void) Vault::create(vault_path, kPassword);
+
+  const auto command_path = [](const fs::path& path) { return "\"" + path.generic_string() + "\""; };
+  const auto uploaded = execute(api, sign_in() + "upload " + command_path(directory / "binary file.bin") + "\n" +
+                                        "upload " + command_path(directory / "empty file.bin") + "\nexit\n");
+  EXPECT_NE(uploaded.find("Uploaded note: binary-note"), uploaded.npos);
+  EXPECT_NE(uploaded.find("Uploaded note: empty-note"), uploaded.npos);
+  {
+    const auto vault = Vault::open(vault_path, kPassword);
+    ASSERT_TRUE(vault);
+    ASSERT_NE(vault->find_note_key("binary-note"), nullptr);
+    ASSERT_NE(vault->find_note_key("empty-note"), nullptr);
+    EXPECT_NE(*vault->find_note_key("binary-note"), *vault->find_note_key("empty-note"));
+    vault->add_pending_upload("fixture", {*vault->find_note_key("binary-note"), {}});
+    vault->attach_note_key("fixture", "damaged-note");
+  }
+  const auto binary_copy = directory / "binary copy.bin";
+  const auto empty_copy = directory / "empty copy.bin";
+  const auto damaged_copy = directory / "damaged copy.bin";
+  const auto downloaded = execute(api, sign_in() + "download binary-note " + command_path(binary_copy) + "\n" +
+                                          "download empty-note " + command_path(empty_copy) + "\n" +
+                                          "download damaged-note " + command_path(damaged_copy) + "\n" +
+                                          "download empty-note " + command_path(binary_copy) + "\nexit\n");
+  EXPECT_NE(downloaded.find("Downloaded note: binary-note"), downloaded.npos);
+  EXPECT_NE(downloaded.find("Downloaded note: empty-note"), downloaded.npos);
+  EXPECT_NE(downloaded.find("Could not verify or save"), downloaded.npos);
+  EXPECT_NE(downloaded.find("Output file already exists"), downloaded.npos);
+  EXPECT_EQ(read_bytes(binary_copy), binary);
+  EXPECT_TRUE(read_bytes(empty_copy).empty());
+  EXPECT_FALSE(fs::exists(damaged_copy));
+}
+
+TEST_F(CliWorkflow, AttachesPendingUploadAfterLocalSaveFailureWithoutReuploading) {
+  const auto input_path = directory / "original.bin";
+  const auto copied_path = directory / "copy.bin";
+  const auto backup = directory / "vault-backup";
+  write_bytes(input_path, "original bytes");
+  fs::path vault_path;
+  std::mutex note_lock;
+  std::string sealed;
+  std::atomic<int> uploads{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Post("/notes", [&](const httplib::Request& request, httplib::Response& response) {
+    ++uploads;
+    std::lock_guard guard(note_lock);
+    sealed = nlohmann::json::parse(request.body).at("sealed_bytes").get<std::string>();
+    fs::rename(vault_path, backup);
+    fs::create_directory(vault_path);
+    response.set_content(R"({"note_id":"correct-note"})", "application/json");
+  });
+  host.server.Get(R"(/notes/([^/]+))", [&](const httplib::Request& request, httplib::Response& response) {
+    std::lock_guard guard(note_lock);
+    auto bytes = crypto::from_base64url(sealed);
+    if (request.matches[1] != "correct-note") {
+      bytes.back() ^= 1;
+    }
+    response.set_content(nlohmann::json{{"sealed_bytes", crypto::to_base64url(bytes)}}.dump(), "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  {
+    std::lock_guard guard(note_lock);
+    vault_path = Vault::profile_path(directory, api.origin(), "alice");
+  }
+  (void) Vault::create(vault_path, kPassword);
+  const auto failed = execute(api, sign_in() + "upload \"" + input_path.generic_string() + "\"\nexit\n");
+  constexpr std::string_view retry = "Retry local save: upload attach ";
+  const auto retry_at = failed.find(retry);
+  ASSERT_NE(retry_at, failed.npos);
+  EXPECT_EQ(failed.find("Uploaded note:"), failed.npos);
+  const auto pending_start = retry_at + retry.size();
+  const auto pending_id = failed.substr(pending_start, failed.find(' ', pending_start) - pending_start);
+  ASSERT_EQ(pending_id.size(), 32u);
+  fs::remove(vault_path);
+  fs::rename(backup, vault_path);
+  {
+    const auto vault = Vault::open(vault_path, kPassword);
+    ASSERT_TRUE(vault);
+    EXPECT_NE(vault->find_pending_upload(pending_id), nullptr);
+    EXPECT_EQ(vault->find_note_key("correct-note"), nullptr);
+  }
+  const auto recovered = execute(api, sign_in() + "upload attach " + pending_id + " wrong-note\n" +
+                                          "upload attach " + pending_id + " correct-note\n" +
+                                          "download correct-note \"" + copied_path.generic_string() + "\"\nexit\n");
+  EXPECT_NE(recovered.find("Ciphertext does not match"), recovered.npos);
+  EXPECT_NE(recovered.find("Local key attached: correct-note"), recovered.npos);
+  EXPECT_EQ(read_bytes(copied_path), "original bytes");
+  EXPECT_EQ(uploads.load(), 1);
+}
+
+TEST_F(CliWorkflow, InterruptedUploadResponseKeepsPendingKeyWithoutRetrying) {
+  write_bytes(directory / "original.bin", "original bytes");
+  std::atomic<int> uploads{0};
+  LoopbackServer host;
+  login_route(host);
+  host.server.Post("/notes", [&](const httplib::Request&, httplib::Response& response) {
+    ++uploads;
+    response.set_content_provider(64, "application/json",
+                                  [](std::size_t, std::size_t, httplib::DataSink&) { return false; });
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto vault_path = Vault::profile_path(directory, api.origin(), "alice");
+  (void) Vault::create(vault_path, kPassword);
+  const auto output = execute(api, sign_in() + "upload \"" + (directory / "original.bin").generic_string() +
+                                       "\"\nexit\n");
+  constexpr std::string_view prefix = "Upload result is unknown. Pending upload kept: ";
+  const auto start = output.find(prefix);
+  ASSERT_NE(start, output.npos) << output;
+  EXPECT_NE(output.find("Could not reach the server or receive its response."), output.npos);
+  const auto pending_id = output.substr(start + prefix.size(), 32);
+  EXPECT_NE(Vault::open(vault_path, kPassword)->find_pending_upload(pending_id), nullptr);
+  EXPECT_EQ(uploads.load(), 1);
+}
+
+TEST_F(CliWorkflow, RepeatsVaultHintAndStillListsWhenVaultIsMissing) {
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/notes", [](const httplib::Request&, httplib::Response& response) {
+    response.set_content(R"({"notes":[]})", "application/json");
+  });
+  host.start();
+  const auto output = execute(ApiClient(host.origin()), sign_in() + "upload no-file\ndownload n1 copy\nlist\nexit\n");
+  constexpr std::string_view hint = "Local vault is missing. Use vault init to create one.";
+  const auto first = output.find(hint);
+  ASSERT_NE(first, output.npos);
+  EXPECT_NE(output.find(hint, first + hint.size()), output.npos);
+  EXPECT_NE(output.find("No notes."), output.npos);
 }
 
 }  // namespace
