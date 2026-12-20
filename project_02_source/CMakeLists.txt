@@ -25,9 +25,13 @@ target_link_libraries(note_crypto PUBLIC unofficial-sodium::sodium)
 find_package(httplib CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
-add_library(note_client src/client/cli.cpp)
+add_library(note_client
+  src/client/cli.cpp
+  src/client/vault.cpp
+)
+target_include_directories(note_client PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(note_client PUBLIC note_crypto)
 target_link_libraries(note_client PRIVATE
-  note_crypto
   note_access
   httplib::httplib
   nlohmann_json::nlohmann_json
