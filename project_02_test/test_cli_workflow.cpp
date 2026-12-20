@@ -2,6 +2,8 @@
 #include "client/vault.hpp"
 #include "client_test_support.hpp"
 
+#include <atomic>
+#include <mutex>
 #include <sstream>
 
 namespace note_share::client {
@@ -96,6 +98,80 @@ TEST_F(CliWorkflow, UnauthorizedResponseClearsCredentialsAndPasswordCheck) {
   EXPECT_TRUE(session.token().empty());
   EXPECT_FALSE(session.matches_password(kPassword));
   EXPECT_NE(output.str().find("Sign in again."), std::string::npos);
+}
+
+TEST_F(CliWorkflow, VaultInitializationChecksPasswordAndRetriesTheSameKeyAfterRestart) {
+  std::mutex request_lock;
+  std::string attempted_key;
+  int put_count = 0;
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/users/alice/public-key", [](const httplib::Request&, httplib::Response& response) {
+    response.status = 404;
+    response.set_content(R"({"error":"public key not found"})", "application/json");
+  });
+  host.server.Put("/me/public-key", [&](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    const auto body = nlohmann::json::parse(request.body);
+    ASSERT_EQ(body.size(), 1u);
+    const auto key = body.at("public_key").get<std::string>();
+    std::lock_guard guard(request_lock);
+    if (++put_count == 1) {
+      attempted_key = key;
+      response.status = 503;
+      response.set_content("{}", "application/json");
+    } else {
+      EXPECT_EQ(key, attempted_key);
+      response.set_content(R"({"saved":true})", "application/json");
+    }
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto path = Vault::profile_path(directory, api.origin(), "alice");
+
+  const auto wrong = execute(api, sign_in() + "vault init\nwrong\nexit\n");
+  EXPECT_NE(wrong.find("Password does not match"), wrong.npos);
+  EXPECT_FALSE(std::filesystem::exists(path));
+
+  const auto first = execute(api, sign_in() + "vault init\n" + std::string(kPassword) + "\nexit\n");
+  EXPECT_NE(first.find("registration was not confirmed"), first.npos);
+  EXPECT_EQ(first.find("Ready to receive"), first.npos);
+  auto vault = Vault::open(path, kPassword);
+  ASSERT_TRUE(vault);
+  EXPECT_FALSE(vault->public_key_registered());
+  vault.reset();
+
+  const auto retry = execute(api, sign_in() + "vault init\nexit\n");
+  EXPECT_NE(retry.find("Ready to receive"), retry.npos);
+  EXPECT_TRUE(Vault::open(path, kPassword)->public_key_registered());
+  std::lock_guard guard(request_lock);
+  EXPECT_EQ(put_count, 2);
+}
+
+TEST_F(CliWorkflow, VaultInitializationRequiresConfirmationBeforeReplacingPublicKey) {
+  std::atomic<int> writes{0};
+  const auto other_key = crypto::to_base64url(crypto::generate_x25519_keypair().public_key);
+  LoopbackServer host;
+  login_route(host);
+  host.server.Get("/users/alice/public-key", [&](const httplib::Request&, httplib::Response& response) {
+    response.set_content(nlohmann::json{{"public_key", other_key}}.dump(), "application/json");
+  });
+  host.server.Put("/me/public-key", [&](const httplib::Request&, httplib::Response& response) {
+    ++writes;
+    response.set_content(R"({"saved":true})", "application/json");
+  });
+  host.start();
+  const ApiClient api(host.origin());
+  const auto path = Vault::profile_path(directory, api.origin(), "alice");
+  const auto local_key = Vault::create(path, kPassword)->key_pair().public_key;
+
+  const auto declined = execute(api, sign_in() + "vault init\nno\nexit\n");
+  EXPECT_NE(declined.find("replacement canceled"), declined.npos);
+  EXPECT_EQ(writes.load(), 0);
+  const auto confirmed = execute(api, sign_in() + "vault init\nyes\nexit\n");
+  EXPECT_NE(confirmed.find("Ready to receive"), confirmed.npos);
+  EXPECT_EQ(writes.load(), 1);
+  EXPECT_EQ(Vault::open(path, kPassword)->key_pair().public_key, local_key);
 }
 
 }  // namespace

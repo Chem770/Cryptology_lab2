@@ -29,6 +29,7 @@ add_library(note_client
   src/client/api_client.cpp
   src/client/cli.cpp
   src/client/vault.cpp
+  src/client/vault_commands.cpp
 )
 target_include_directories(note_client PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(note_client PUBLIC note_crypto nlohmann_json::nlohmann_json)

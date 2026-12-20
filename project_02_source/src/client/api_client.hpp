@@ -9,6 +9,8 @@ namespace note_share::client {
 
 enum class ApiError { none, network, invalid_json, http };
 
+std::string encode_path_segment(std::string_view segment);
+
 struct ApiResponse {
   ApiError error = ApiError::none;
   int status = 0;

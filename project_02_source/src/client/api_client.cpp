@@ -15,6 +15,14 @@ bool invalid_http_character(unsigned char byte) {
 
 }  // namespace
 
+std::string encode_path_segment(std::string_view segment) {
+  if (segment.empty() || segment == "." || segment == ".." ||
+      segment.find_first_of("/\\") != segment.npos || segment.find('\0') != segment.npos) {
+    throw std::invalid_argument("Invalid identifier for a server route.");
+  }
+  return httplib::encode_uri_component(std::string(segment));
+}
+
 ApiClient::ApiClient(std::string_view server) {
   constexpr std::string_view scheme = "http://";
   if (!server.starts_with(scheme)) {

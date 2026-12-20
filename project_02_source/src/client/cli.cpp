@@ -354,6 +354,18 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       }
       continue;
     }
+    if (command == "vault") {
+      if (args->size() != 2 || (*args)[1] != "init") {
+        output << "Usage: vault init\n";
+      } else {
+        try {
+          initialize_vault(context);
+        } catch (const std::exception&) {
+          output << "Could not initialize the local vault or confirm its public key.\n";
+        }
+      }
+      continue;
+    }
     if (command != "help" && command != "status" && command != "logout" && command != "exit") {
       output << "Unknown command. Type help.\n";
       continue;
@@ -371,7 +383,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
     } else if (command == "status") {
       output << (session.token().empty() ? "Signed out.\n" : "Signed in.\n");
     } else {
-      output << "Commands: register <account>, login <account>, status, logout, help, exit\n";
+      output << "Commands: register <account>, login <account>, vault init, status, logout, help, exit\n";
     }
   }
   session.clear();
