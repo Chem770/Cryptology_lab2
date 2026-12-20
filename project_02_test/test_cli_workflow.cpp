@@ -312,6 +312,13 @@ TEST_F(CliWorkflow, UploadsBinaryAndEmptyFilesAndDownloadsAfterRestart) {
     ASSERT_NE(vault->find_note_key("binary-note"), nullptr);
     ASSERT_NE(vault->find_note_key("empty-note"), nullptr);
     EXPECT_NE(*vault->find_note_key("binary-note"), *vault->find_note_key("empty-note"));
+    {
+      std::lock_guard guard(note_lock);
+      for (const auto* id : {"binary-note", "empty-note"}) {
+        const auto encoded_key = crypto::to_base64url(*vault->find_note_key(id));
+        EXPECT_EQ(sealed_notes.at(id).find(encoded_key), std::string::npos);
+      }
+    }
     vault->add_pending_upload("fixture", {*vault->find_note_key("binary-note"), {}});
     vault->attach_note_key("fixture", "damaged-note");
   }
