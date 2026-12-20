@@ -1,11 +1,14 @@
 #include "cli.hpp"
 
+#include "cli_commands.hpp"
 #include "note_share/crypto.hpp"
 #include "note_share/share_link.hpp"
 #include "vault.hpp"
 
 #include <sodium.h>
 
+#include <algorithm>
+#include <array>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -76,7 +79,92 @@ class HiddenInput {
 #endif
 };
 
+struct WipeString {
+  std::string& value;
+  ~WipeString() { sodium_memzero(value.data(), value.size()); }
+};
+
+void show_api_failure(const ApiResponse& response, std::ostream& output) {
+  if (response.error == ApiError::network) {
+    output << "Could not reach the server or receive its response.\n";
+  } else if (response.error == ApiError::invalid_json) {
+    output << "Invalid response from server.\n";
+  } else {
+    output << "Server rejected the request (HTTP " << response.status << ").\n";
+  }
+}
+
+void authenticate(CommandContext& context, std::string_view command, std::string_view account) {
+  if (account.empty() || account.find('\0') != account.npos) {
+    context.output << "An account name is required.\n";
+    return;
+  }
+  const auto password = read_password(context.input, context.output);
+  if (!password) {
+    return;
+  }
+  if (password->view().empty()) {
+    context.output << "A password is required.\n";
+    return;
+  }
+
+  const bool registering = command == "register";
+  auto response = [&] {
+    nlohmann::json body{{"username", account}, {"password", password->view()}};
+    const WipeString wipe_password{body["password"].get_ref<std::string&>()};
+    return context.api.post(registering ? "/register" : "/login", body);
+  }();
+  if (!response) {
+    if (!registering && response.status == 401) {
+      context.output << "Invalid account name or password.\n";
+    } else if (registering && response.status == 409) {
+      context.output << "Account already exists.\n";
+    } else {
+      show_api_failure(response, context.output);
+    }
+    return;
+  }
+  if (registering) {
+    context.output << "Account registered. Use login to sign in.\n";
+    return;
+  }
+
+  auto token_field = response.body.find("token");
+  if (token_field == response.body.end() || !token_field->is_string()) {
+    context.output << "Invalid login response from server.\n";
+    return;
+  }
+  auto& token = token_field->get_ref<std::string&>();
+  const WipeString wipe_token{token};
+  if (token.empty() || std::ranges::any_of(token, [](unsigned char ch) { return ch <= 0x20 || ch >= 0x7f; })) {
+    context.output << "Invalid login response from server.\n";
+    return;
+  }
+  context.session.begin(token);
+  context.output << "Signed in.\n";
+  try {
+    const auto directory = context.vault_directory.empty() ? default_vault_directory() : context.vault_directory;
+    context.session.load_profile(account, directory, context.api.origin(), password->view());
+  } catch (const std::runtime_error&) {
+    context.output << "The local vault could not be opened. Existing files were left intact.\n";
+    return;
+  }
+  if (context.session.vault_status() == VaultStatus::missing) {
+    context.output << "Local vault is missing. Use vault init when you need a vault.\n";
+  } else {
+    context.output << "Local vault opened.\n";
+  }
+}
+
 }  // namespace
+
+struct Session::Profile {
+  std::string account;
+  std::filesystem::path path;
+  std::array<char, crypto_pwhash_STRBYTES> password_check{};
+
+  ~Profile() { sodium_memzero(password_check.data(), password_check.size()); }
+};
 
 Session::Session() = default;
 Session::~Session() { clear(); }
@@ -87,10 +175,32 @@ void Session::begin(std::string_view token) {
   token_ = std::move(next);
 }
 
-void Session::set_vault(std::unique_ptr<Vault> vault) { vault_ = std::move(vault); }
+void Session::load_profile(std::string_view account, const std::filesystem::path& directory,
+                           std::string_view origin, std::string_view password) {
+  vault_.reset();
+  profile_ = std::make_unique<Profile>();
+  profile_->account = account;
+  profile_->path = Vault::profile_path(directory, origin, account);
+  vault_ = Vault::open(profile_->path, password);
+  if (!vault_ &&
+      crypto_pwhash_str_alg(profile_->password_check.data(), password.data(), password.size(),
+                            crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
+                            crypto_pwhash_ALG_ARGON2ID13) != 0) {
+    sodium_memzero(profile_->password_check.data(), profile_->password_check.size());
+    throw std::runtime_error("Could not prepare the local password check.");
+  }
+}
+
+void Session::set_vault(std::unique_ptr<Vault> vault) {
+  vault_ = std::move(vault);
+  if (profile_ && vault_) {
+    sodium_memzero(profile_->password_check.data(), profile_->password_check.size());
+  }
+}
 
 void Session::clear() noexcept {
   vault_.reset();
+  profile_.reset();
   if (!token_.empty()) {
     sodium_memzero(token_.data(), token_.size());
     token_.clear();
@@ -98,7 +208,47 @@ void Session::clear() noexcept {
 }
 
 std::string_view Session::token() const { return {token_.data(), token_.size()}; }
+std::string_view Session::account() const { return profile_ ? std::string_view(profile_->account) : std::string_view{}; }
 Vault* Session::vault() const { return vault_.get(); }
+VaultStatus Session::vault_status() const {
+  if (vault_) {
+    return VaultStatus::ready;
+  }
+  return profile_ && profile_->password_check.front() ? VaultStatus::missing : VaultStatus::unavailable;
+}
+
+const std::filesystem::path& Session::vault_path() const {
+  if (!profile_) {
+    throw std::logic_error("No vault profile is selected.");
+  }
+  return profile_->path;
+}
+
+bool Session::matches_password(std::string_view password) const {
+  return vault_status() == VaultStatus::missing &&
+         crypto_pwhash_str_verify(profile_->password_check.data(), password.data(), password.size()) == 0;
+}
+
+bool CommandContext::require_login() const {
+  if (session.token().empty()) {
+    output << "Sign in first using login <account>.\n";
+    return false;
+  }
+  return true;
+}
+
+bool CommandContext::accept(const ApiResponse& response) const {
+  if (response) {
+    return true;
+  }
+  if (response.status == 401) {
+    session.clear();
+    output << "Session is no longer valid. Sign in again.\n";
+  } else {
+    show_api_failure(response, output);
+  }
+  return false;
+}
 
 Password::Password() : bytes_(kPasswordLimit) {}
 Password::Password(Password&& other) noexcept
@@ -167,6 +317,12 @@ std::optional<std::vector<std::string>> parse_command_line(std::string_view line
 }
 
 int run_cli(std::istream& input, std::ostream& output, Session& session) {
+  return run_cli(input, output, session, ApiClient{});
+}
+
+int run_cli(std::istream& input, std::ostream& output, Session& session, const ApiClient& api,
+            const std::filesystem::path& vault_directory) {
+  CommandContext context{api, session, input, output, vault_directory};
   output << "MMH Lab 02 — note share\n";
   output << "crypto ready: " << std::boolalpha << crypto::is_implemented() << '\n';
   output << "share rules ready: " << rules_implemented() << '\n';
@@ -186,6 +342,18 @@ int run_cli(std::istream& input, std::ostream& output, Session& session) {
       continue;
     }
     const auto& command = args->front();
+    if (command == "register" || command == "login") {
+      if (args->size() != 2) {
+        output << "Usage: " << command << " <account>\n";
+      } else {
+        try {
+          authenticate(context, command, (*args)[1]);
+        } catch (const std::exception&) {
+          output << "Could not complete the authentication request.\n";
+        }
+      }
+      continue;
+    }
     if (command != "help" && command != "status" && command != "logout" && command != "exit") {
       output << "Unknown command. Type help.\n";
       continue;
@@ -203,7 +371,7 @@ int run_cli(std::istream& input, std::ostream& output, Session& session) {
     } else if (command == "status") {
       output << (session.token().empty() ? "Signed out.\n" : "Signed in.\n");
     } else {
-      output << "Commands: help, status, logout, exit\n";
+      output << "Commands: register <account>, login <account>, status, logout, help, exit\n";
     }
   }
   session.clear();
@@ -211,9 +379,19 @@ int run_cli(std::istream& input, std::ostream& output, Session& session) {
   return input.bad() ? 1 : 0;
 }
 
-int run() {
-  Session session;
-  return run_cli(std::cin, std::cout, session);
+int run(int argc, char* argv[]) {
+  if (argc != 1 && !(argc == 3 && std::string_view(argv[1]) == "--server")) {
+    std::cerr << "Usage: note_share [--server http://127.0.0.1:8080]\n";
+    return 2;
+  }
+  try {
+    const auto api = argc == 3 ? ApiClient(argv[2]) : ApiClient();
+    Session session;
+    return run_cli(std::cin, std::cout, session, api);
+  } catch (const std::invalid_argument& error) {
+    std::cerr << error.what() << '\n';
+    return 2;
+  }
 }
 
 }  // namespace note_share::client

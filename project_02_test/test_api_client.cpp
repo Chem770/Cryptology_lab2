@@ -1,46 +1,15 @@
 #include "client/api_client.hpp"
-#include "client/http_transport.hpp"
+#include "client_test_support.hpp"
 
 #include <gtest/gtest.h>
 
 #include <atomic>
 #include <stdexcept>
-#include <thread>
 
 namespace note_share::client {
 namespace {
 
-class LoopbackServer {
- public:
-  ~LoopbackServer() { stop(); }
-
-  void start() {
-    port_ = server.bind_to_any_port("127.0.0.1");
-    if (port_ <= 0) {
-      throw std::runtime_error("Could not start the HTTP test server on loopback.");
-    }
-    worker_ = std::thread([this] { server.listen_after_bind(); });
-    server.wait_until_ready();
-    if (!server.is_running()) {
-      throw std::runtime_error("HTTP test server is not running.");
-    }
-  }
-
-  void stop() {
-    if (worker_.joinable()) {
-      server.stop();
-      worker_.join();
-    }
-  }
-
-  std::string origin() const { return "http://127.0.0.1:" + std::to_string(port_); }
-
-  httplib::Server server;
-
- private:
-  int port_ = 0;
-  std::thread worker_;
-};
+using test::LoopbackServer;
 
 TEST(ApiClient, AcceptsAndNormalizesOnlyLoopbackOrigins) {
   EXPECT_EQ(ApiClient().origin(), "http://127.0.0.1:8080");

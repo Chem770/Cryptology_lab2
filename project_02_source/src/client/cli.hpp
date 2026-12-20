@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iosfwd>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,6 +11,9 @@
 namespace note_share::client {
 
 class Vault;
+class ApiClient;
+
+enum class VaultStatus { ready, missing, unavailable };
 
 class Session {
  public:
@@ -17,13 +21,21 @@ class Session {
   ~Session();
 
   void begin(std::string_view token);
+  void load_profile(std::string_view account, const std::filesystem::path& directory,
+                    std::string_view origin, std::string_view password);
   void set_vault(std::unique_ptr<Vault> vault);
   void clear() noexcept;
   std::string_view token() const;
+  std::string_view account() const;
   Vault* vault() const;
+  VaultStatus vault_status() const;
+  const std::filesystem::path& vault_path() const;
+  bool matches_password(std::string_view password) const;
 
  private:
+  struct Profile;
   std::vector<char> token_;
+  std::unique_ptr<Profile> profile_;
   std::unique_ptr<Vault> vault_;
 };
 
@@ -44,6 +56,8 @@ class Password {
 std::optional<Password> read_password(std::istream& input, std::ostream& output);
 std::optional<std::vector<std::string>> parse_command_line(std::string_view line);
 int run_cli(std::istream& input, std::ostream& output, Session& session);
-int run();
+int run_cli(std::istream& input, std::ostream& output, Session& session, const ApiClient& api,
+            const std::filesystem::path& vault_directory = {});
+int run(int argc, char* argv[]);
 
 }  // namespace note_share::client
