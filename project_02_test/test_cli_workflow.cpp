@@ -35,8 +35,8 @@ class CliWorkflow : public test::LocalProfileTest {
     host.server.Post("/login", [](const httplib::Request& request, httplib::Response& response) {
       EXPECT_FALSE(request.has_header("Authorization"));
       const auto body = nlohmann::json::parse(request.body);
-      EXPECT_EQ(body.at("username"), "alice");
-      if (body.at("password") != kPassword) {
+      EXPECT_EQ(body.at("username").get<std::string>(), "alice");
+      if (body.at("password").get<std::string>() != kPassword) {
         response.status = 401;
         response.set_content(R"({"error":"wrong credentials"})", "application/json");
       } else {
@@ -120,9 +120,9 @@ TEST_F(CliWorkflow, FailedAccountSwitchReportsAndKeepsTheCurrentSession) {
   LoopbackServer host;
   host.server.Post("/login", [](const httplib::Request& request, httplib::Response& response) {
     const auto body = nlohmann::json::parse(request.body);
-    if (body.at("username") == "alice") {
+    if (body.at("username").get<std::string>() == "alice") {
       response.set_content(nlohmann::json{{"token", kToken}}.dump(), "application/json");
-    } else if (body.at("password") == kPassword) {
+    } else if (body.at("password").get<std::string>() == kPassword) {
       response.set_content(R"({"token":"bob-token"})", "application/json");
     } else {
       response.status = 401;

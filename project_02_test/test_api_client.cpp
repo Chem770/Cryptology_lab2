@@ -58,7 +58,7 @@ TEST(ApiClient, SendsJsonAndBearerOnlyWhenRequested) {
   const ApiClient api(server.origin());
   const auto login = api.post("/login", {{"username", "alice"}, {"password", "example"}});
   ASSERT_TRUE(login);
-  EXPECT_EQ(login.body.at("token"), "session-token");
+  EXPECT_EQ(login.body.at("token").get<std::string>(), "session-token");
   const auto notes = api.get("/notes", "session-token");
   ASSERT_TRUE(notes);
   EXPECT_TRUE(notes.body.at("notes").empty());
@@ -90,7 +90,7 @@ TEST(ApiClient, DistinguishesInvalidJsonHttpErrorsAndConnectionFailure) {
   const auto denied = client.get("/notes");
   EXPECT_EQ(denied.error, ApiError::http);
   EXPECT_EQ(denied.status, 401);
-  EXPECT_EQ(denied.body.at("error"), "unauthorized");
+  EXPECT_EQ(denied.body.at("error").get<std::string>(), "unauthorized");
   EXPECT_EQ(client.get("/plain-error").error, ApiError::http);
   server.stop();
 

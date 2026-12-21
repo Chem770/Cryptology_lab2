@@ -5,6 +5,10 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(WIN32)
+  add_compile_definitions(NOMINMAX)
+endif()
+
 add_subdirectory(project_02_source)
 
 option(BUILD_TESTS "Build project_02_test" OFF)

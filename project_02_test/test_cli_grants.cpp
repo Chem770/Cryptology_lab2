@@ -25,7 +25,7 @@ class CliGrant : public test::LocalProfileTest {
       EXPECT_FALSE(request.has_header("Authorization"));
       const auto body = nlohmann::json::parse(request.body);
       const auto account = body.at("username").get<std::string>();
-      EXPECT_EQ(body.at("password"), kPassword);
+      EXPECT_EQ(body.at("password").get<std::string>(), kPassword);
       response.set_content(nlohmann::json{{"token", account + "-token"}}.dump(), "application/json");
     });
   }
@@ -65,8 +65,8 @@ TEST_F(CliGrant, SharesWrappedKeyForRecipientWithoutSendingSecrets) {
     ASSERT_TRUE(alice_ready.load());
     const auto body = nlohmann::json::parse(req.body);
     ASSERT_EQ(body.size(), 3u);
-    EXPECT_EQ(body.at("recipient_id"), "bob");
-    EXPECT_EQ(body.at("sender_public"), crypto::to_base64url(alice.public_key));
+    EXPECT_EQ(body.at("recipient_id").get<std::string>(), "bob");
+    EXPECT_EQ(body.at("sender_public").get<std::string>(), crypto::to_base64url(alice.public_key));
     EXPECT_EQ(req.body.find(crypto::to_base64url(alice.secret_key)), std::string::npos);
     EXPECT_EQ(req.body.find(crypto::to_base64url(note_key)), std::string::npos);
     const auto wrapped = crypto::from_base64url(body.at("wrapped_key").get<std::string>());
@@ -137,7 +137,7 @@ TEST_F(CliGrant, RecipientListsAndOpensShareFromAnotherLocalProfile) {
   host.server.Post("/notes/note-1/grants", [&](const httplib::Request& req, httplib::Response& res) {
     EXPECT_EQ(req.get_header_value("Authorization"), "Bearer alice-token");
     const auto body = nlohmann::json::parse(req.body);
-    EXPECT_EQ(body.at("recipient_id"), "bob");
+    EXPECT_EQ(body.at("recipient_id").get<std::string>(), "bob");
     std::lock_guard guard(state_lock);
     grant = {{"grant_id", "grant-1"}, {"sender_id", "alice"}, {"filename", "shared.bin"},
              {"sender_public", body.at("sender_public")}, {"wrapped_key", body.at("wrapped_key")},
