@@ -24,3 +24,16 @@ target_link_libraries(note_crypto PUBLIC unofficial-sodium::sodium)
 
 add_executable(note_share src/main.cpp)
 target_link_libraries(note_share PRIVATE note_crypto note_access note_keystore note_records)
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/auth/auth.cpp")
+  find_package(httplib CONFIG REQUIRED)
+  find_package(nlohmann_json CONFIG REQUIRED)
+
+  add_library(note_auth src/auth/auth.cpp)
+  target_include_directories(note_auth PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(note_auth PUBLIC unofficial-sodium::sodium)
+
+  add_executable(note_server src/server/main.cpp)
+  target_link_libraries(note_server PRIVATE note_auth note_crypto note_access note_keystore note_records
+                                           httplib::httplib nlohmann_json::nlohmann_json)
+endif()
