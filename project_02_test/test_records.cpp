@@ -60,6 +60,15 @@ TEST(ShareStore, RemoveForNoteDropsOnlyThatNotesLinks) {
   EXPECT_TRUE(shares.find(second.share_id).has_value());
 }
 
+TEST(ShareStore, RemoveExpiredDropsOnlyExpiredLinks) {
+  note_share::ShareStore shares;
+  const auto expired = shares.create("n1", "alice", 1000, 0, false);
+  const auto live = shares.create("n2", "alice", 2000, 0, false);
+  EXPECT_EQ(shares.remove_expired(1000), 1u);
+  EXPECT_FALSE(shares.find(expired.share_id).has_value());
+  EXPECT_TRUE(shares.find(live.share_id).has_value());
+}
+
 TEST(Records, TwoGeneratedIdsDiffer) {
   EXPECT_NE(note_share::create_share_id(), note_share::create_share_id());
 }

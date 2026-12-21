@@ -8,6 +8,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(WIN32)
   add_compile_definitions(NOMINMAX)
 endif()
+if(MSVC)
+  add_compile_options(/utf-8)
+endif()
 
 add_subdirectory(project_02_source)
 

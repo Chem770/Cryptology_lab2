@@ -5,6 +5,7 @@
 
 #include "note_share/share_link.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,6 +20,8 @@ class ShareStore {
   bool revoke(const std::string& share_id);
   bool count_view(const std::string& share_id);
   void remove_for_note(const std::string& note_id);
+  bool remove(const std::string& share_id);
+  std::size_t remove_expired(std::int64_t now_unix);
 
  private:
   std::vector<ShareRecord> shares_;

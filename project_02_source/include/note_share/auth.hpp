@@ -1,7 +1,7 @@
 #pragma once
 
 // Person 2.
-// Mat khau: Argon2id (libsodium crypto_pwhash), moi user mot salt.
+// Mat khau: HMAC voi pepper cua server, roi Argon2id (moi user mot salt).
 // Phien: JWT ky bang HMAC, server giu secret.
 
 #include <cstdint>
@@ -19,6 +19,8 @@ struct TokenClaims {
   std::int64_t expires_at_unix = 0;
 };
 
+// Pepper nam ngoai kho hash. De trong thi chi dung Argon2id, dung cho test cu.
+void set_password_pepper(std::string_view pepper);
 PasswordHash hash_password(std::string_view password);
 bool verify_password(std::string_view password, const PasswordHash& stored);
 

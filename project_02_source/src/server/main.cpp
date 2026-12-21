@@ -279,6 +279,7 @@ void handle_create_share(App& app, const httplib::Request& req, httplib::Respons
   }
 
   std::lock_guard lock(app.mutex);
+  app.shares.remove_expired(now_unix());
   const auto note = app.notes.find(note_id);
   if (!note || note->owner_id != *user) {
     return reply_error(res, 404, "note not found");
@@ -308,11 +309,16 @@ void handle_open_share(App& app, const httplib::Request& req, httplib::Response&
   // Giu khoa tu luc kiem tra den luc dem luot xem, de hai nguoi mo cung luc
   // khong cung vuot qua max_views.
   std::lock_guard lock(app.mutex);
+  const auto now = now_unix();
   const auto record = app.shares.find(share_id);
   if (!record) {
     return reply_error(res, 404, "share not found");
   }
-  if (!note_share::access_allowed(*record, now_unix(), authenticated)) {
+  if (now >= record->expires_at_unix) {
+    app.shares.remove(share_id);
+    return reply_error(res, 403, "link is expired, revoked, used up, or requires login");
+  }
+  if (!note_share::access_allowed(*record, now, authenticated)) {
     return reply_error(res, 403, "link is expired, revoked, used up, or requires login");
   }
   const auto note = app.notes.find(record->note_id);
@@ -441,8 +447,8 @@ void register_routes(httplib::Server& svr, App& app) {
 
 // Secret ky JWT: lay tu NOTE_SHARE_SECRET. Khong co thi sinh ngau nhien moi lan chay
 // (token cu mat hieu luc khi server khoi dong lai).
-std::string load_hmac_secret() {
-  if (const char* env = std::getenv("NOTE_SHARE_SECRET"); env != nullptr && *env != '\0') {
+std::string load_secret(const char* name, const char* missing_message) {
+  if (const char* env = std::getenv(name); env != nullptr && *env != '\0') {
     return env;
   }
   std::random_device device;
@@ -451,7 +457,7 @@ std::string load_hmac_secret() {
   for (int i = 0; i < 64; ++i) {
     secret.push_back(static_cast<char>(device() & 0xFF));
   }
-  std::cerr << "NOTE_SHARE_SECRET not set: using a random secret for this run\n";
+  std::cerr << missing_message << '\n';
   return secret;
 }
 
@@ -462,7 +468,10 @@ int main(int argc, char** argv) {
   const int port = argc > 1 ? std::atoi(argv[1]) : 8080;
 
   App app;
-  app.hmac_secret = load_hmac_secret();
+  app.hmac_secret = load_secret("NOTE_SHARE_SECRET",
+                                "NOTE_SHARE_SECRET not set: using a random secret for this run");
+  note_share::auth::set_password_pepper(
+      load_secret("NOTE_SHARE_PEPPER", "NOTE_SHARE_PEPPER not set: using a random pepper for this run"));
 
   httplib::Server svr;
   svr.set_payload_max_length(kMaxBodyBytes);

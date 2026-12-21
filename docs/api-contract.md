@@ -27,6 +27,8 @@ nonce (12 byte) || ciphertext (N byte) || tag (16 byte)
 - `max_views == 0` hoặc `views_used < max_views`
 - `require_auth == false` hoặc người gọi đã đăng nhập
 
+Khi tạo link mới, server xóa các share đã hết hạn. Khi mở một link vừa hết hạn, server trả 403 rồi xóa share đó.
+
 ## HTTP
 
 Mọi route trừ đăng ký, đăng nhập và mở link công khai đều cần header `Authorization: Bearer <jwt>`. Server gọi `authenticate_header` của người 2.

@@ -5,16 +5,46 @@
 
 #include <chrono>
 #include <stdexcept>
+#include <string>
 
 namespace note_share::auth {
+namespace {
+
+std::string password_pepper;
+
+std::string peppered_password(std::string_view password) {
+  if (password_pepper.empty()) {
+    return std::string(password);
+  }
+  unsigned char mac[crypto_auth_hmacsha256_BYTES];
+  crypto_auth_hmacsha256_state state;
+  crypto_auth_hmacsha256_init(&state, reinterpret_cast<const unsigned char*>(password_pepper.data()),
+                              password_pepper.size());
+  crypto_auth_hmacsha256_update(&state, reinterpret_cast<const unsigned char*>(password.data()),
+                                password.size());
+  crypto_auth_hmacsha256_final(&state, mac);
+  sodium_memzero(&state, sizeof state);
+  std::string mixed(reinterpret_cast<const char*>(mac), sizeof mac);
+  sodium_memzero(mac, sizeof mac);
+  return mixed;
+}
+
+}  // namespace
+
+void set_password_pepper(std::string_view pepper) { password_pepper.assign(pepper); }
 
 PasswordHash hash_password(std::string_view password) {
-  // The encoded Argon2id string includes a fresh random salt and cost parameters.
+  // Pepper first, then Argon2id. The encoded string includes a fresh random salt.
+  auto mixed = peppered_password(password);
   char encoded[crypto_pwhash_STRBYTES];
-  if (sodium_init() < 0 ||
-      crypto_pwhash_str_alg(encoded, password.empty() ? "" : password.data(), password.size(),
-                            crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
-                            crypto_pwhash_ALG_ARGON2ID13) != 0) {
+  const int rc = sodium_init() < 0
+                     ? -1
+                     : crypto_pwhash_str_alg(encoded, mixed.data(), mixed.size(),
+                                             crypto_pwhash_OPSLIMIT_INTERACTIVE,
+                                             crypto_pwhash_MEMLIMIT_INTERACTIVE,
+                                             crypto_pwhash_ALG_ARGON2ID13);
+  sodium_memzero(mixed.data(), mixed.size());
+  if (rc != 0) {
     throw std::runtime_error("Password hashing failed");
   }
   return {encoded};
@@ -22,11 +52,14 @@ PasswordHash hash_password(std::string_view password) {
 
 bool verify_password(std::string_view password, const PasswordHash& stored) {
   if (sodium_init() < 0) throw std::runtime_error("Sodium initialization failed");
-  return stored.encoded.starts_with("$argon2id$") &&
-         stored.encoded.size() < crypto_pwhash_STRBYTES &&
-         stored.encoded.find('\0') == std::string::npos &&
-         crypto_pwhash_str_verify(stored.encoded.c_str(), password.empty() ? "" : password.data(),
-                                  password.size()) == 0;
+  if (!stored.encoded.starts_with("$argon2id$") || stored.encoded.size() >= crypto_pwhash_STRBYTES ||
+      stored.encoded.find('\0') != std::string::npos) {
+    return false;
+  }
+  auto mixed = peppered_password(password);
+  const bool ok = crypto_pwhash_str_verify(stored.encoded.c_str(), mixed.data(), mixed.size()) == 0;
+  sodium_memzero(mixed.data(), mixed.size());
+  return ok;
 }
 
 namespace {

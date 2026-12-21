@@ -53,3 +53,7 @@ target_link_libraries(note_server PRIVATE note_auth note_crypto note_access note
 
 add_executable(note_share src/main.cpp)
 target_link_libraries(note_share PRIVATE note_client)
+
+add_executable(note_web src/web/web_main.cpp)
+target_link_libraries(note_web PRIVATE note_client httplib::httplib nlohmann_json::nlohmann_json
+                                      unofficial-sodium::sodium)

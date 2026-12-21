@@ -74,4 +74,16 @@ void ShareStore::remove_for_note(const std::string& note_id) {
   std::erase_if(shares_, [&](const ShareRecord& share) { return share.note_id == note_id; });
 }
 
+bool ShareStore::remove(const std::string& share_id) {
+  const auto before = shares_.size();
+  std::erase_if(shares_, [&](const ShareRecord& share) { return share.share_id == share_id; });
+  return shares_.size() != before;
+}
+
+std::size_t ShareStore::remove_expired(std::int64_t now_unix) {
+  const auto before = shares_.size();
+  std::erase_if(shares_, [&](const ShareRecord& share) { return now_unix >= share.expires_at_unix; });
+  return before - shares_.size();
+}
+
 }  // namespace note_share

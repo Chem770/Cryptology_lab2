@@ -41,6 +41,17 @@ TEST(Auth, WrongPasswordRejected) {
   EXPECT_FALSE(verify_password("correct", PasswordHash{"invalid"}));
 }
 
+TEST(Auth, PepperIsRequiredToVerifyTheStoredHash) {
+  set_password_pepper("server-pepper-a");
+  const auto stored = hash_password("password");
+  EXPECT_TRUE(verify_password("password", stored));
+  set_password_pepper("server-pepper-b");
+  EXPECT_FALSE(verify_password("password", stored));
+  set_password_pepper("server-pepper-a");
+  EXPECT_TRUE(verify_password("password", stored));
+  set_password_pepper("");
+}
+
 TEST(Auth, ForgedTokenRejected) {
   auto token = issue_token({"bao", now_unix() + 600}, key);
   EXPECT_THROW(verify_token(token, "another-secret"), std::runtime_error);
