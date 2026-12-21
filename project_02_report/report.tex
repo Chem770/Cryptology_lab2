@@ -1,0 +1,624 @@
+\documentclass[12pt,a4paper]{article}
+
+% Cấu hình tiếng Việt và font chữ tối ưu cho pdfLaTeX trên Overleaf
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{mathptmx} % Font tương đương Times New Roman
+\usepackage{courier}  % Font monospace cho khối lệnh
+
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{ragged2e}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\captionsetup{font=small,labelfont=bf}
+\newcolumntype{L}{>{\RaggedRight\arraybackslash}X}
+\setlist[enumerate]{itemsep=0.25em,topsep=0.4em}
+\setlist[itemize]{itemsep=0.25em,topsep=0.4em}
+\pagestyle{plain}
+
+% Cấu hình bảng màu
+\definecolor{hcmusblue}{HTML}{0054A6}
+\definecolor{codebg}{HTML}{F4F6F7}
+\definecolor{boxblue}{HTML}{E8F1FA}
+\definecolor{boxgreen}{HTML}{E7F4EA}
+\definecolor{boxorange}{HTML}{FBEEDD}
+\definecolor{boxgray}{HTML}{F3F1EC}
+\definecolor{line}{HTML}{3D4A57}
+
+% Cấu hình đóng khung các khối lệnh / mã nguồn
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gray!50},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+
+\tikzset{
+  box/.style={draw=line, rounded corners=2pt, align=center, inner sep=6pt, font=\small},
+  arr/.style={-{Latex}, thick, draw=line},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt}
+}
+
+\begin{document}
+\sloppy
+
+% =====================================================================
+% TRANG 1: TRANG BÌA CHUẨN HCMUS
+% =====================================================================
+\begin{titlepage}
+    % Vẽ khung viền đôi trang bìa bằng TikZ
+    \begin{tikzpicture}[remember picture, overlay]
+        \draw[line width=2pt, color=hcmusblue]
+            ($(current page.north west) + (1.8cm,-1.8cm)$)
+            rectangle
+            ($(current page.south east) + (-1.8cm,1.8cm)$);
+        \draw[line width=0.6pt, color=hcmusblue]
+            ($(current page.north west) + (1.95cm,-1.95cm)$)
+            rectangle
+            ($(current page.south east) + (-1.95cm,1.95cm)$);
+    \end{tikzpicture}
+
+    \centering
+    \vspace*{0.5cm}
+
+    {\large \textbf{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}}\\[0.2cm]
+    {\large \textbf{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN}}\\[0.2cm]
+    {\large \textbf{KHOA CÔNG NGHỆ THÔNG TIN}}\\[0.2cm]
+    {\normalsize \textbf{BỘ MÔN CÔNG NGHỆ TRI THỨC}}\\[0.3cm]
+    \rule{6cm}{0.8pt}
+
+    \vspace{1.0cm}
+
+    % Chèn Logo HCMUS tại thư mục gốc của project Overleaf
+    \IfFileExists{logo_hcmus.png}{
+        \includegraphics[width=3.8cm]{logo_hcmus.png}\\[1.0cm]
+    }{
+        \vspace{2.5cm} % Khoảng trống dự phòng nếu chưa tải logo
+    }
+
+    {\Large \textbf{BÁO CÁO LAB 02}}\\[0.3cm]
+    {\large \textbf{MÔN HỌC: NHẬP MÔN MÃ HÓA MẬT MÃ}}
+
+    \vspace{1.2cm}
+
+    % Khung tên đề tài
+    \begin{tcolorbox}[
+        colback=hcmusblue!5,
+        colframe=hcmusblue,
+        width=0.88\textwidth,
+        arc=4pt,
+        boxrule=1pt,
+        top=12pt,
+        bottom=12pt
+    ]
+        \centering
+        {\Large \textbf{\color{hcmusblue} ỨNG DỤNG CHIA SẺ GHI CHÚ BẢO MẬT}}
+    \end{tcolorbox}
+
+    \vspace{1.6cm}
+
+    % Thông tin giảng viên và nhóm thực hiện
+    \begin{flushleft}
+        \hspace{1.2cm}
+        \begin{tabular}{@{}ll}
+            \textbf{Giảng viên hướng dẫn:} & \begin{tabular}[t]{@{}l@{}} Trần Hải Anh Điền \\ Nguyễn Đình Thúc \end{tabular} \\[0.5cm]
+            \textbf{Lớp:} & 24CNTThuc1 \\[0.4cm]
+            \textbf{Nhóm thực hiện:} & Nhóm 9 \\[0.3cm]
+            & 1. Nguyễn Ngọc Gia Bảo -- MSSV: 24127017 \\[0.2cm]
+            & 2. Huỳnh Bảo Gia -- MSSV: 24127356 \\[0.2cm]
+            & 3. Lê Đinh Nguyên Phong -- MSSV: 24127215 \\[0.2cm]
+            & 4. Hồng Gia Bảo -- MSSV: 24127328 \\
+        \end{tabular}
+    \end{flushleft}
+
+    \vfill
+
+    {\textbf{TP. HỒ CHÍ MINH -- THÁNG 12 NĂM 2026}}
+    \vspace{0.6cm}
+\end{titlepage}
+
+% =====================================================================
+% TRANG 2: MỤC LỤC
+% =====================================================================
+\newpage
+\thispagestyle{empty}
+\tableofcontents
+
+% =====================================================================
+% TRANG 3 TRỞ ĐI: NỘI DUNG BÁO CÁO
+% =====================================================================
+\newpage
+\setcounter{page}{1}
+
+\section{Tổng quan ứng dụng}
+
+\subsection{Mục tiêu}
+Hệ thống được xây dựng nhằm cung cấp giải pháp lưu trữ và chia sẻ ghi chú bảo mật dưới dạng tập tin bất kỳ.
+Toàn bộ nội dung được mã hóa trực tiếp tại phía máy khách (client-side encryption) trước khi truyền tải lên máy chủ.
+Theo thiết kế này, máy chủ chỉ đảm nhiệm việc lưu trữ bản mã và siêu dữ liệu (metadata), hoàn toàn không tiếp cận bản rõ cũng như khóa giải mã của ghi chú.
+Hệ thống được triển khai trong môi trường máy cục bộ (localhost) hoặc mạng nội bộ, đáp ứng đúng phạm vi yêu cầu của bài thực hành.
+
+Bốn kỹ thuật mật mã trọng tâm được tích hợp trong hệ thống bao gồm:
+\begin{itemize}
+  \item Mã hóa phía máy khách sử dụng thuật toán AES-256-GCM, trong đó mỗi ghi chú được cấp phát một khóa riêng biệt.
+  \item Cơ chế xác thực người dùng bằng hàm băm mật khẩu Argon2id kết hợp muối (salt) và tiêu (pepper), đồng thời quản lý phiên làm việc thông qua JSON Web Token (JWT).
+  \item Chia sẻ dữ liệu đầu cuối giữa hai tài khoản dựa trên giao thức trao đổi khóa X25519. Mỗi lần chia sẻ tạo một cặp khóa tạm và một khóa phiên riêng, rồi hủy khóa phiên cùng khóa bí mật tạm khỏi bộ nhớ ngay sau khi hoàn tất tác vụ.
+  \item Chia sẻ thông qua liên kết tạm thời có hỗ trợ kiểm soát thời hạn, giới hạn lượt truy cập, tùy chọn yêu cầu xác thực và khả năng thu hồi chủ động.
+\end{itemize}
+
+\subsection{Hướng dẫn biên dịch và thực thi}
+Môi trường biên dịch yêu cầu CMake phiên bản từ 3.20 trở lên, trình biên dịch hỗ trợ chuẩn C++20 và trình quản lý gói \texttt{vcpkg} hoạt động ở chế độ manifest.
+Danh sách các thư viện phụ thuộc được khai báo đầy đủ trong tập tin \texttt{vcpkg.json}, kèm baseline để cài đúng phiên bản.
+Thư viện \texttt{cpp-httplib} phải là bản 0.58.0, vì mã máy khách gọi hàm \texttt{httplib::encode\_uri\_component}.
+Bản cũ như 0.18.7 không có hàm này, nên quá trình biên dịch tập tin \texttt{api\_client.cpp} sẽ báo lỗi.
+Nếu máy đã cài sẵn bản cũ, cần xóa thư mục \texttt{vcpkg\_installed} rồi cấu hình lại bằng toolchain của \texttt{vcpkg}.
+
+\begin{enumerate}
+  \item Cấu hình bản phát hành (Release) với toolchain của \texttt{vcpkg} và tiến hành biên dịch:
+\begin{lstlisting}[language=bash]
+cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
+cmake --build build --config Release
+\end{lstlisting}
+  \item Trình diễn bằng giao diện dòng lệnh. Mở máy chủ tại cổng 8080 ở một cửa sổ:
+\begin{lstlisting}[language=bash]
+.\build\project_02_source\Release\note_server.exe 8080
+\end{lstlisting}
+  Sau đó mở \texttt{note\_share} ở một cửa sổ khác:
+\begin{lstlisting}[language=bash]
+.\build\project_02_source\Release\note_share.exe --server http://127.0.0.1:8080
+\end{lstlisting}
+  \item Trình diễn bằng giao diện web cục bộ. Chỉ chạy \texttt{demo-web.ps1} khi cổng 8080 và cổng 8081 đang trống.
+  Kịch bản này tự khởi chạy máy chủ 8080 và trang web 8081, nên không chạy \texttt{note\_server.exe} trước lệnh dưới đây:
+\begin{lstlisting}[language=bash]
+powershell -ExecutionPolicy Bypass -File .\demo-web.ps1
+\end{lstlisting}
+\end{enumerate}
+
+Máy chủ được cấu hình chỉ lắng nghe trên giao diện mạng cục bộ \texttt{127.0.0.1}.
+Giao diện web cục bộ hoạt động tại địa chỉ \texttt{127.0.0.1}, cổng 8081.
+Hai cách trình diễn dùng chung cổng 8080, nên cần chạy riêng từng cách.
+Trên hệ điều hành Windows, trong trường hợp chính sách thực thi của PowerShell hạn chế chạy kịch bản, người dùng sử dụng tham số \texttt{-ExecutionPolicy Bypass} như câu lệnh nêu trên.
+
+Để thực thi bộ kiểm thử tự động, cần có Python 3.
+Tiến hành cấu hình lại dự án với cờ \texttt{BUILD\_TESTS=ON}, biên dịch và chạy \texttt{ctest}.
+Khi bật kiểm thử, CMake tự gắn 4 kịch bản đầu cuối với tiến trình \texttt{note\_server} vừa biên dịch, nên các lệnh dưới đây chạy đủ 75 kiểm thử:
+\begin{lstlisting}[language=bash]
+cmake -S . -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+\end{lstlisting}
+Nếu cần chỉ định sẵn đường dẫn máy chủ, thêm tham số \texttt{-DNOTE\_SHARE\_E2E\_SERVER=} kèm đường dẫn tới \texttt{note\_server.exe}.
+
+\subsection{Các chức năng đã triển khai}
+\begin{itemize}
+  \item Đăng ký và đăng nhập tài khoản; hệ thống tự động từ chối các yêu cầu trùng tên đăng nhập hoặc sai mật khẩu.
+  \item Quản lý vòng đời ghi chú của chủ sở hữu bao gồm: tải lên, liệt kê, tải về và xóa.
+  \item Chia sẻ ghi chú bảo mật trực tiếp cho một tài khoản khác trong hệ thống.
+  \item Khởi tạo, truy cập và thu hồi các liên kết chia sẻ tạm thời.
+  \item Thực thi các chính sách kiểm soát truy cập đối với liên kết: thời điểm hết hạn, số lượt mở tối đa và yêu cầu đăng nhập.
+\end{itemize}
+
+Người dùng có thể tương tác với hệ thống thông qua hai giao diện: ứng dụng dòng lệnh \texttt{note\_share} và ứng dụng web cục bộ \texttt{note\_web}.
+Tập lệnh chính của giao diện CLI gồm: \texttt{register}, \texttt{login}, \texttt{vault init}, \texttt{list}, \texttt{upload}, \texttt{download}, \texttt{delete}, \texttt{share-user}, \texttt{inbox}, \texttt{receive}, \texttt{share-link}, \texttt{open-link} và \texttt{revoke-link}.
+
+\subsection{Các tính năng nâng cao}
+\begin{itemize}
+  \item Kho khóa cục bộ (local vault) được mã hóa bảo vệ bằng mật khẩu của người dùng.
+  \item Giá trị pepper của máy chủ được lưu trữ tách biệt hoàn toàn với cơ sở dữ liệu chứa mã băm mật khẩu.
+  \item Cơ chế thu gom rác chủ động: máy chủ tự động loại bỏ các liên kết quá hạn khi khởi tạo liên kết mới, đồng thời xóa bỏ liên kết vừa hết hạn ngay tại thời điểm phát sinh yêu cầu truy cập.
+  \item Các vùng nhớ chứa khóa mật mã và bản rõ được xóa sạch (zeroize) ngay sau khi hoàn thành thao tác xử lý.
+  \item Giao diện web cục bộ phục vụ trình diễn vẫn sử dụng chung lõi thư viện mật mã C++ của máy khách nhằm bảo toàn mô hình bảo mật.
+\end{itemize}
+
+\section{Thiết kế và kiến trúc hệ thống}
+
+\subsection{Nguyên lý thiết kế}
+Kiến trúc hệ thống tuân thủ nguyên tắc tách biệt giữa thành phần quản lý bí mật và thành phần lưu trữ dữ liệu.
+Phía máy khách chịu trách nhiệm lưu giữ mật khẩu kho khóa, khóa bí mật X25519 và khóa riêng của từng ghi chú.
+Phía máy chủ chỉ lưu giữ mã băm mật khẩu, phiên JWT, bản mã, siêu dữ liệu liên kết, khóa công khai và các gói bọc khóa (key-wrapped grants).
+Cơ chế phân tách này đảm bảo ngay cả trong kịch bản cơ sở dữ liệu máy chủ bị xâm phạm, kẻ tấn công vẫn không thể giải mã nội dung ghi chú.
+
+\subsection{Cấu trúc các thành phần chính}
+\begin{itemize}
+  \item \texttt{note\_crypto}: Cung cấp các nguyên thủy mật mã gồm AES-256-GCM, X25519, cơ chế bọc khóa và mã hóa phân đoạn URL (URL fragment).
+  \item \texttt{note\_access}: Cài đặt các quy tắc kiểm soát truy cập đối với liên kết tạm thời.
+  \item \texttt{note\_auth}: Xử lý quy trình băm mật khẩu, xác thực tài khoản và cấp phát/kiểm tra JWT.
+  \item Kho dữ liệu máy chủ: Quản lý lưu trữ bản mã ghi chú, siêu dữ liệu liên kết, khóa công khai và quyền chia sẻ (grant).
+  \item \texttt{note\_server}: Cung cấp giao diện lập trình ứng dụng (HTTP API) hoạt động trên cổng 8080.
+  \item \texttt{note\_share} và \texttt{note\_web}: Hai tầng giao diện phía máy khách dùng chung mô-đun mật mã cốt lõi.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=8mm and 10mm]
+  \node[box, fill=boxgray, minimum width=3.4cm] (user) {Người dùng};
+  \node[box, fill=boxblue, minimum width=3.6cm, below left=12mm and 8mm of user] (cli) {CLI\\\texttt{note\_share}};
+  \node[box, fill=boxblue, minimum width=3.6cm, below right=12mm and 8mm of user] (web) {Web cục bộ\\\texttt{note\_web}:8081};
+  \node[box, fill=boxgreen, minimum width=4.2cm, below=22mm of user] (client) {Client C++\\mã hóa, vault, khóa};
+  \node[box, fill=boxorange, minimum width=5.4cm, below=12mm of client] (server) {Máy chủ \texttt{note\_server}\\127.0.0.1:8080};
+  \node[box, fill=boxgray, minimum width=2.5cm, below left=10mm and 2mm of server] (notes) {Kho ghi chú\\bản mã};
+  \node[box, fill=boxgray, minimum width=2.5cm, below=10mm of server] (shares) {Kho liên kết\\siêu dữ liệu};
+  \node[box, fill=boxgray, minimum width=2.5cm, below right=10mm and 2mm of server] (keys) {Kho khóa\\public + grant};
+  \draw[arr] (user) -- (cli);
+  \draw[arr] (user) -- (web);
+  \draw[arr] (cli) -- (client);
+  \draw[arr] (web) -- (client);
+  \draw[arr] (client) -- node[lbl, right] {JSON, chỉ bản mã} (server);
+  \draw[arr] (server) -- (notes);
+  \draw[arr] (server) -- (shares);
+  \draw[arr] (server) -- (keys);
+\end{tikzpicture}
+\caption{Sơ đồ kiến trúc tổng thể của hệ thống. Tác vụ mã hóa được thực hiện hoàn toàn tại phía máy khách; máy chủ chỉ lưu trữ bản mã và siêu dữ liệu.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Công nghệ và thư viện sử dụng}
+Hệ thống được phát triển bằng ngôn ngữ C++20.
+Quá trình xây dựng và kiểm thử được thực hiện trên hệ điều hành Windows với trình biên dịch MSVC 19.52 (Visual Studio 18) và công cụ CMake 4.3.1.
+Bên cạnh đó, mã nguồn được thiết kế theo chuẩn tương thích để có thể biên dịch chéo bằng GCC hoặc Clang.
+
+\begin{table}[H]
+\centering
+\caption{Danh mục các thư viện và công cụ sử dụng trong dự án}
+\label{tab:libs}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Thành phần} & \textbf{Phiên bản} & \textbf{Vai trò trong hệ thống} \\
+\midrule
+libsodium & 1.0.22 & Triển khai AES-256-GCM, Argon2id, X25519, HMAC và xóa an toàn bộ nhớ \\
+cpp-httplib & 0.58.0 & Cung cấp thành phần HTTP server và HTTP client \\
+nlohmann-json & 3.12.0 & Phân tích và tuần tự hóa dữ liệu JSON cho giao tiếp API \\
+GoogleTest & 1.18.0 & Khung kiểm thử đơn vị và kiểm thử tích hợp \\
+Python & 3.13.12 & Điều phối khởi chạy máy chủ thực trong kiểm thử đầu cuối (E2E) \\
+CMake & 4.3.1 & Cấu hình và tự động hóa quá trình biên dịch \\
+vcpkg & manifest (\texttt{vcpkg.json}) & Quản lý và cài đặt các gói thư viện phụ thuộc \\
+Git & 2.53.0 & Hệ thống quản lý phiên bản mã nguồn \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Thư viện \texttt{libsodium} được lựa chọn làm nền tảng mật mã chính nhờ độ tin cậy cao và tính phổ biến trong các hệ thống bảo mật thực tế.
+Trong đó, AES-256-GCM đảm bảo đồng thời tính bí mật và tính toàn vẹn dữ liệu thông qua thẻ xác thực (authentication tag); Argon2id là hàm dẫn xuất khóa chống vét cạn phần cứng được khuyến nghị hiện hành; và X25519 thực hiện giao thức trao đổi khóa Diffie--Hellman trên đường cong elliptic Curve25519.
+
+Mặc dù tập tin \texttt{vcpkg.json} có khai báo thêm \texttt{jwt-cpp 0.7.2} (kéo theo phụ thuộc \texttt{OpenSSL 3.6.4}), phần ký số JWT hiện tại của hệ thống được thực thi trực tiếp bằng thuật toán HMAC-SHA256 (HS256) của \texttt{libsodium} nhằm duy trì sự đồng nhất.
+
+\subsection{Định dạng dữ liệu mật mã}
+Mỗi ghi chú được bảo vệ bởi một khóa đối xứng 32 byte sinh ngẫu nhiên độc lập.
+Gói bản mã truyền lên máy chủ được cấu trúc bằng cách ghép nối liên tiếp ba thành phần: giá trị khởi tạo (nonce) 12 byte, khối dữ liệu mã hóa (ciphertext) và thẻ xác thực (tag) 16 byte.
+Cấu trúc này vẫn đảm bảo tính hợp lệ đối với trường hợp tập tin rỗng.
+
+Đối với tính năng liên kết tạm thời, đường dẫn bao gồm mã định danh liên kết đi kèm khóa giải mã được đặt sau ký tự phân đoạn \texttt{\#}.
+Theo đặc tả giao thức HTTP, trình duyệt và ứng dụng máy khách không truyền phần phân đoạn (fragment) này tới máy chủ.
+
+Trong kịch bản chia sẻ giữa hai tài khoản, máy khách tạo một cặp khóa X25519 tạm, thiết lập khóa phiên với khóa công khai của người nhận, rồi bọc khóa ghi chú bằng khóa phiên đó.
+Máy chủ chỉ lưu trữ khóa công khai tạm của lần chia sẻ và gói khóa đã được bọc.
+
+\subsection{Luồng đăng ký và đăng nhập}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[box, fill=boxblue, minimum width=7.6cm] (a) {Người dùng nhập tài khoản và mật khẩu};
+  \node[box, fill=boxgreen, minimum width=7.6cm, below=of a] (b) {Client gửi mật khẩu tới máy chủ qua HTTP cục bộ};
+  \node[box, fill=boxorange, minimum width=7.6cm, below=of b] (c) {Máy chủ tính HMAC mật khẩu với pepper, sau đó băm Argon2id};
+  \node[box, fill=boxorange, minimum width=7.6cm, below=of c] (d) {Đăng ký: lưu mã băm. Đăng nhập: đối chiếu mã băm};
+  \node[box, fill=boxorange, minimum width=7.6cm, below=of d] (e) {Xác thực thành công: cấp phát JWT HS256 (hiệu lực 1 giờ)};
+  \node[box, fill=boxgreen, minimum width=7.6cm, below=of e] (f) {Client mở kho khóa cục bộ, công bố khóa công khai X25519};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d) -- (e);
+  \draw[arr] (e) -- (f);
+\end{tikzpicture}
+\caption{Quy trình xác thực người dùng. Máy chủ chỉ lưu trữ mã băm và không lưu mật khẩu dạng rõ.}
+\label{fig:auth}
+\end{figure}
+
+Nhằm ngăn chặn tấn công dò quét tài khoản (account enumeration), hệ thống trả về thông báo lỗi đồng nhất cho cả hai trường hợp sai tên đăng nhập và sai mật khẩu.
+Ngoại trừ giao diện mở liên kết công khai, mọi yêu cầu tới các điểm cuối (endpoint) API khác đều bắt buộc đính kèm tiêu đề \texttt{Authorization: Bearer} chứa mã JWT hợp lệ.
+
+\subsection{Luồng mã hóa và tải lên}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[box, fill=boxblue, minimum width=8.0cm] (a) {Người dùng lựa chọn tập tin ghi chú};
+  \node[box, fill=boxgreen, minimum width=8.0cm, below=of a] (b) {Client sinh ngẫu nhiên khóa ghi chú 32 byte};
+  \node[box, fill=boxgreen, minimum width=8.0cm, below=of b] (c) {Mã hóa AES-256-GCM tạo nonce, ciphertext và tag};
+  \node[box, fill=boxgreen, minimum width=8.0cm, below=of c] (d) {Lưu trữ khóa ghi chú vào kho khóa cục bộ};
+  \node[box, fill=boxorange, minimum width=8.0cm, below=of d] (e) {Máy chủ tiếp nhận tên tập tin, bản mã và trả về mã ghi chú};
+  \node[box, fill=boxblue, minimum width=8.0cm, below=of e] (f) {Khi tải về, client nhận bản mã và giải mã bằng khóa trong vault};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d) -- (e);
+  \draw[arr] (e) -- (f);
+\end{tikzpicture}
+\caption{Quy trình tải lên và tải về ghi chú. Bản rõ không bao giờ rời khỏi máy khách dưới dạng dữ liệu mà máy chủ có thể đọc được.}
+\label{fig:upload}
+\end{figure}
+
+Trong quá trình giải mã, nếu thẻ xác thực (authentication tag) không khớp do dữ liệu bị chỉnh sửa hoặc sai khóa, máy khách sẽ lập tức hủy bỏ thao tác và không ghi tập tin đầu ra.
+
+\subsection{Luồng chia sẻ đầu cuối}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6.5mm and 8mm]
+  \node[box, fill=boxblue, minimum width=3.5cm] (alice) {Alice\\vault + khóa ghi chú};
+  \node[box, fill=boxorange, minimum width=3.8cm, right=18mm of alice] (server) {Máy chủ\\public key + grant};
+  \node[box, fill=boxblue, minimum width=3.5cm, right=18mm of server] (bob) {Bob\\vault + khóa bí mật};
+  \node[box, fill=boxgreen, minimum width=11.6cm, below=12mm of server] (step1) {1. Bob đăng nhập tối thiểu một lần để đăng ký khóa công khai lên máy chủ};
+  \node[box, fill=boxgreen, minimum width=11.6cm, below=of step1] (step2) {2. Alice tạo khóa X25519 tạm, tính khóa phiên với khóa công khai của Bob, rồi bọc khóa ghi chú};
+  \node[box, fill=boxgreen, minimum width=11.6cm, below=of step2] (step3) {3. Alice gửi khóa công khai tạm và gói bọc khóa; máy chủ không thể giải mã gói này};
+  \node[box, fill=boxgreen, minimum width=11.6cm, below=of step3] (step4) {4. Bob nhận grant, tái tạo khóa phiên từ khóa tạm, mở khóa ghi chú và giải mã bản mã};
+  \node[box, fill=boxgray, minimum width=11.6cm, below=of step4] (step5) {5. Khóa phiên và khóa bí mật tạm bị xóa sạch ngay sau khi bọc hoặc mở khóa};
+  \draw[arr] (alice) -- node[lbl, above] {tải public key} (server);
+  \draw[arr] (server) -- node[lbl, above] {grant} (bob);
+  \draw[arr] (step1) -- (step2);
+  \draw[arr] (step2) -- (step3);
+  \draw[arr] (step3) -- (step4);
+  \draw[arr] (step4) -- (step5);
+\end{tikzpicture}
+\caption{Quy trình chia sẻ đầu cuối giữa hai tài khoản. Khóa phiên chỉ dùng để bọc khóa ghi chú, đảm bảo khóa ghi chú không bao giờ được truyền ở dạng rõ.}
+\label{fig:e2e}
+\end{figure}
+
+Mỗi lần chia sẻ, Alice tạo một cặp khóa X25519 mới.
+Khóa phiên được tính từ khóa bí mật tạm của Alice và khóa công khai dài hạn của Bob.
+Bob tính lại cùng khóa phiên từ khóa bí mật của mình và khóa công khai tạm nằm trong grant.
+Vì khóa tạm đổi theo từng lần chia sẻ, khóa phiên cũng khác nhau giữa các lần Alice gửi cho Bob.
+Bản mã AES gốc của ghi chú trên máy chủ được giữ nguyên; người nhận chỉ cần giải mã thành công gói bọc khóa để khôi phục khóa ghi chú và đọc nội dung tập tin.
+
+\subsection{Luồng liên kết tạm thời}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=7mm]
+  \node[box, fill=boxblue, minimum width=8.2cm] (a) {Chủ sở hữu thiết lập thời hạn, số lượt mở và yêu cầu đăng nhập};
+  \node[box, fill=boxorange, minimum width=8.2cm, below=of a] (b) {Máy chủ sinh mã liên kết và lưu siêu dữ liệu, không tiếp nhận khóa};
+  \node[box, fill=boxgreen, minimum width=8.2cm, below=of b] (c) {Client tạo URL hoàn chỉnh, gắn khóa ghi chú sau ký tự \#};
+  \node[box, fill=boxblue, minimum width=8.2cm, below=of c] (d) {Người truy cập gửi mã liên kết; phần fragment được giữ tại client};
+  \node[box, fill=boxorange, minimum width=8.2cm, below=of d] (e) {Máy chủ kiểm tra trạng thái thu hồi, thời hạn, lượt mở và xác thực};
+  \node[box, fill=boxgreen, minimum width=8.2cm, below=of e] (f) {Nếu hợp lệ, máy chủ trả bản mã; client giải mã bằng khóa trên URL};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+  \draw[arr] (d) -- (e);
+  \draw[arr] (e) -- (f);
+\end{tikzpicture}
+\caption{Quy trình khởi tạo và truy cập liên kết tạm thời. Máy chủ thực thi chính sách kiểm soát truy cập trong khi máy khách nắm giữ khóa giải mã.}
+\label{fig:link}
+\end{figure}
+
+Yêu cầu mở liên kết sẽ bị từ chối nếu thuộc một trong các trạng thái: đã bị thu hồi, đã quá thời hạn hiệu lực, đã đạt giới hạn lượt mở, hoặc liên kết yêu cầu đăng nhập nhưng người truy cập chưa xác thực.
+Tham số giới hạn lượt mở bằng 0 biểu thị trạng thái không giới hạn số lần truy cập.
+Chủ sở hữu có quyền thu hồi liên kết bất kỳ lúc nào; đồng thời, thao tác xóa ghi chú sẽ tự động hủy bỏ toàn bộ các liên kết phụ thuộc.
+
+\section{Chi tiết cài đặt}
+
+Mục này phân tích các quyết định thiết kế kỹ thuật và cơ sở lý thuyết đằng sau từng lựa chọn cài đặt.
+
+\subsection{Lựa chọn chế độ AES và định dạng bản mã}
+Chế độ AES-256-GCM được áp dụng nhờ khả năng cung cấp cơ chế mã hóa có xác thực (AEAD), đảm bảo đồng thời tính bảo mật và tính toàn vẹn.
+Mỗi phiên mã hóa sử dụng một giá trị nonce 12 byte sinh ngẫu nhiên.
+Trước khi thực thi, máy khách kiểm tra khả năng hỗ trợ tập lệnh phần cứng AES-NI của bộ xử lý đối với AES-256-GCM.
+Cấu trúc bản mã ghép trực tiếp nonce, ciphertext và tag mà không bổ sung trường độ dài.
+Do kích thước ciphertext tương đương bản rõ, các tập tin dung lượng nhỏ không bị phát sinh thêm siêu dữ liệu dư thừa; với tập tin kích thước \(N\) byte, độ dài bản mã luôn cố định là \(N + 28\) byte.
+
+\subsection{Phân tách khóa cho từng ghi chú}
+Hệ thống sinh mới hoàn toàn một khóa đối xứng cho mỗi lần tải lên ghi chú.
+Cách tiếp cận này giúp cô lập rủi ro: nếu một khóa ghi chú bị lộ, phạm vi ảnh hưởng chỉ giới hạn ở duy nhất ghi chú đó.
+Toàn bộ khóa được lưu trữ an toàn trong kho khóa cục bộ và không xuất hiện trong tải trọng JSON gửi tới máy chủ.
+
+\subsection{Băm mật khẩu ngoài vùng khóa máy chủ}
+Argon2id được thiết kế với độ phức tạp tính toán và bộ nhớ cao nhằm chống lại các cuộc tấn công vét cạn.
+Để tránh hiện tượng nghẽn cổ chai, máy chủ thực hiện tính toán băm mật khẩu bên ngoài vùng khóa đồng bộ (mutex) của kho dữ liệu, sau đó mới tiến hành ghi nhận mã băm.
+Cơ chế này cho phép máy chủ tiếp tục phục vụ đồng thời các yêu cầu khác.
+Riêng đối với quy trình đăng ký, máy chủ thực hiện kiểm tra trùng lặp tên tài khoản thêm một lần nữa trong vùng khóa lúc lưu trữ để phòng ngừa điều kiện tranh chấp (race condition) khi có hai yêu cầu đăng ký đồng thời.
+
+\subsection{Kết hợp muối (salt) và tiêu (pepper)}
+Mỗi chuỗi mã băm Argon2id mặc định tích hợp một giá trị salt ngẫu nhiên riêng biệt.
+Bên cạnh đó, giá trị pepper bí mật của máy chủ được kết hợp với mật khẩu thông qua hàm HMAC-SHA256 trước khi đưa vào thuật toán băm.
+Pepper được lưu trữ độc lập với cơ sở dữ liệu mã băm, giúp gia tăng đáng kể độ khó cho kẻ tấn công trong trường hợp cơ sở dữ liệu mã băm bị đánh cắp nhưng giá trị pepper vẫn được bảo toàn.
+
+\subsection{Quản lý khóa phiên và xóa an toàn bộ nhớ}
+Mỗi lần chia sẻ tạo một cặp khóa X25519 tạm.
+Khóa phiên được thiết lập từ khóa tạm đó và khóa công khai của người nhận, rồi chuẩn hóa bằng hàm băm về độ dài 32 byte để hai bên cùng thu được một khóa AES đồng nhất.
+Khóa công khai gửi kèm grant là khóa tạm của lần chia sẻ đó.
+Ngay khi hoàn tất việc bọc hoặc mở khóa ghi chú, khóa phiên, khóa bí mật tạm và các vùng đệm trung gian đều được xóa sạch khỏi bộ nhớ.
+Đối với kho khóa cục bộ, tập khóa bí mật và khóa ghi chú được mã hóa bằng thuật toán XChaCha20-Poly1305 với khóa dẫn xuất từ mật khẩu người dùng thông qua Argon2id.
+
+\subsection{Đồng bộ hóa bộ đếm lượt truy cập}
+Thao tác kiểm tra điều kiện hợp lệ của liên kết và cập nhật tăng bộ đếm lượt mở được thực hiện nguyên tử (atomic) bên trong cùng một khóa đồng bộ trên máy chủ.
+Thiết kế này loại bỏ nguy cơ vượt quá giới hạn lượt mở khi nhiều người dùng cùng truy cập một liên kết tại cùng một thời điểm.
+
+\subsection{Đánh giá tác động thực tiễn}
+Các quyết định kỹ thuật nêu trên ưu tiên tính chuẩn xác về mặt mật mã và an toàn dữ liệu hơn là tối ưu hóa tốc độ thuần túy.
+Nhóm đo trên cùng máy Windows đã dùng để kiểm thử, bản biên dịch Release, trình biên dịch MSVC 19.52.
+Bộ xử lý hỗ trợ AES-256-GCM.
+Mỗi số thời gian là trung vị của nhiều lần chạy liên tiếp.
+Argon2id dùng tham số interactive của \texttt{libsodium}: 2 vòng và 64 MiB bộ nhớ, có HMAC với pepper trước khi băm.
+Thời gian AES gồm cả bước đóng gói hoặc mở gói bản mã như máy khách đang thực hiện.
+
+\begin{table}[H]
+\centering
+\caption{Thời gian băm mật khẩu và mã hóa tập tin}
+\label{tab:perf}
+\begin{tabularx}{\textwidth}{@{}Xr@{}}
+\toprule
+\textbf{Việc đo} & \textbf{Thời gian trung vị} \\
+\midrule
+Băm mật khẩu Argon2id & khoảng 65 ms \\
+Kiểm tra mật khẩu Argon2id & khoảng 62 ms \\
+Mã hóa tập tin 1 MiB & khoảng 1,3 ms \\
+Giải mã tập tin 1 MiB & khoảng 1,2 ms \\
+Mã hóa tập tin 10 MiB & khoảng 11 ms \\
+Giải mã tập tin 10 MiB & khoảng 11 ms \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai lần đo Argon2id nằm trong khoảng 61--70 ms.
+AES với tập tin 1 MiB dao động khoảng 1,1--1,4 ms, còn tập tin 10 MiB khoảng 10--12 ms.
+Argon2id cố ý chậm hơn AES rất nhiều, nên thao tác đăng ký và đăng nhập tốn thời gian hơn thao tác mã hóa tập tin.
+Đổi lại, việc dò mật khẩu phải trả cùng chi phí bộ nhớ và thời gian cho mỗi lần thử.
+
+\begin{table}[H]
+\centering
+\caption{Dung lượng tăng thêm sau khi mã hóa AES-256-GCM}
+\label{tab:size}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Tập tin} & \textbf{Bản rõ} & \textbf{Bản mã} & \textbf{Tăng thêm} \\
+\midrule
+1 MiB & 1\,048\,576 byte & 1\,048\,604 byte & 28 byte \\
+10 MiB & 10\,485\,760 byte & 10\,485\,788 byte & 28 byte \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phần tăng thêm luôn là 28 byte, gồm nonce 12 byte và tag 16 byte.
+Ciphertext dài bằng bản rõ, nên tập tin càng lớn thì tỷ lệ đội dung lượng càng nhỏ.
+
+\section{Thách thức và giải pháp}
+
+\subsection{Ngăn chặn rò rỉ khóa ghi chú lên máy chủ}
+Nếu truyền khóa giải mã thông qua tham số truy vấn (query string) của URL, máy chủ và hệ thống nhật ký HTTP sẽ ghi nhận được khóa này.
+Giải pháp áp dụng là đặt khóa sau ký tự phân đoạn \texttt{\#}.
+Theo chuẩn giao thức HTTP, phần phân đoạn không được gửi kèm trong yêu cầu tới máy chủ; ứng dụng máy khách sẽ tự trích xuất phân đoạn này để giải mã bản mã nhận về.
+
+\subsection{Xử lý kịch bản người nhận chưa công bố khóa công khai}
+Tài khoản nhận chia sẻ bắt buộc phải đăng nhập ít nhất một lần để hệ thống đăng ký khóa công khai X25519 lên máy chủ.
+Trong trường hợp người gửi thực hiện chia sẻ trước thời điểm này, máy khách sẽ thông báo trạng thái người nhận chưa sẵn sàng và từ chối gửi khóa ghi chú ở dạng rõ.
+
+\subsection{Xung đột khóa tập tin của kho khóa cục bộ}
+Kho khóa cục bộ sử dụng cơ chế khóa tập tin (file locking) nhằm ngăn chặn nhiều tiến trình ghi đè đồng thời lên cùng một hồ sơ người dùng.
+Trên giao diện web cục bộ, khi người dùng đăng nhập lại cùng một tài khoản, hệ thống chủ động đóng phiên làm việc trước đó trước khi mở lại kho khóa.
+Ngoài ra, khi đăng xuất, tài nguyên kho khóa chỉ được giải phóng sau khi xác thực yêu cầu là hợp lệ.
+
+\subsection{Xử lý mã trạng thái HTTP đối với liên kết hết hạn}
+Ở phiên bản cài đặt ban đầu, việc dọn dẹp các liên kết quá hạn khi có yêu cầu mở một liên kết khác đã vô tình xóa bỏ liên kết vừa hết hạn trước khi kiểm tra, dẫn đến việc máy khách nhận mã lỗi \texttt{404 Not Found} thay vì \texttt{403 Forbidden}.
+Nhóm đã điều chỉnh quy trình: tại thời điểm mở liên kết, máy chủ chỉ xóa đúng liên kết đang truy cập nếu đã quá hạn và trả về mã \texttt{403}; thao tác dọn dẹp hàng loạt các liên kết hết hạn khác chỉ được kích hoạt khi có yêu cầu khởi tạo liên kết mới.
+
+\subsection{Tương thích biên dịch trên môi trường Windows}
+Trong quá trình biên dịch trên Windows, macro \texttt{max} của bộ tiêu đề hệ thống xảy ra xung đột định danh với thư viện chuẩn C++.
+Vấn đề được khắc phục bằng cách định nghĩa macro \texttt{NOMINMAX}.
+Đồng thời, trình biên dịch MSVC được bổ sung cờ \texttt{/utf-8} nhằm đảm bảo các chuỗi ký tự tiếng Việt trên giao diện web được mã hóa và hiển thị chính xác.
+
+\subsection{Phối hợp phát triển song song}
+Để tối ưu hóa tiến độ làm việc nhóm, các thành viên đã thống nhất đặc tả giao diện API và định dạng dữ liệu bản mã trước khi phân chia mô-đun cài đặt.
+Mỗi thành phần đều đi kèm bộ kiểm thử độc lập trước khi tích hợp hoàn chỉnh giữa máy chủ, ứng dụng CLI và giao diện web.
+
+\section{Kiểm thử hệ thống}
+
+\subsection{Phương pháp và công cụ kiểm thử}
+Quá trình kiểm thử tự động được xây dựng trên nền tảng GoogleTest 1.18.0 và phân chia thành hai cấp độ:
+\begin{itemize}
+  \item \textbf{Kiểm thử đơn vị và thành phần:} Đánh giá trực tiếp tính đúng đắn của các hàm thư viện mật mã, bộ kiểm soát truy cập và kho dữ liệu.
+  \item \textbf{Kiểm thử đầu cuối (End-to-End):} Kịch bản Python tự động khởi chạy một tiến trình \texttt{note\_server} thực trên cổng mạng trống, sau đó điều phối ứng dụng CLI tương tác với hai hồ sơ người dùng độc lập.
+\end{itemize}
+
+Các nhóm kịch bản kiểm thử cốt lõi bao phủ đầy đủ yêu cầu của đồ án:
+\begin{itemize}
+  \item \textbf{Xác thực:} Đăng ký, đăng nhập, xử lý trùng tên tài khoản, sai mật khẩu, cơ chế pepper, từ chối token giả mạo, token hết hạn và tiêu đề HTTP sai định dạng.
+  \item \textbf{Mã hóa:} Chu trình mã hóa -- giải mã, xử lý tập tin rỗng, từ chối sai khóa, phát hiện chỉnh sửa bản mã, đảm bảo khóa độc lập giữa các ghi chú và cơ chế bảo vệ kho khóa cục bộ.
+  \item \textbf{Kiểm soát truy cập:} Liên kết hợp lệ, liên kết hết hạn đúng mốc thời gian, liên kết đã thu hồi, liên kết đạt giới hạn lượt mở, tham số không giới hạn lượt (0) và liên kết bắt buộc đăng nhập.
+  \item \textbf{Chia sẻ đầu cuối:} Xác nhận mỗi lần chia sẻ tạo khóa phiên riêng, hai phía thiết lập cùng khóa phiên của lần đó, kiểm tra quy trình bọc/mở khóa ghi chú và xác minh Bob giải mã thành công tập tin do Alice chia sẻ.
+\end{itemize}
+
+\subsection{Kết quả kiểm thử}
+Kết quả thực thi kiểm thử vào ngày 21 tháng 12 năm 2026 trên hệ điều hành Windows (bản biên dịch Release) ghi nhận như sau:
+\begin{itemize}
+  \item Bộ kiểm thử \texttt{lab02\_tests}: Đạt 71/71 kịch bản kiểm thử.
+  \item Bộ kiểm thử đầu cuối với máy chủ thực: Đạt 4/4 kịch bản kiểm thử.
+\end{itemize}
+
+Các kịch bản đầu cuối đã được xác minh thành công bao gồm:
+\begin{itemize}
+  \item Người nhận giải mã toàn vẹn tập tin được chia sẻ; chủ sở hữu mở lại thành công kho khóa sau khi đăng nhập lại.
+  \item Khi thiếu kho khóa cục bộ, người dùng vẫn có thể liệt kê danh sách ghi chú nhưng hệ thống chặn các thao tác tải lên và tải về.
+  \item Liên kết giới hạn một lượt, liên kết yêu cầu đăng nhập, liên kết đã thu hồi và liên kết quá hạn đều bị từ chối truy cập chính xác.
+  \item Khi bản mã bị thay đổi nội dung, máy khách phát hiện lỗi toàn vẹn và không tạo tập tin đầu ra.
+\end{itemize}
+
+Song song với kiểm thử tự động, nhóm cũng tiến hành kiểm thử thủ công toàn bộ bốn phân hệ chức năng: xác thực, mã hóa phía máy khách, chia sẻ đầu cuối và liên kết tạm thời.
+
+\section{Hướng phát triển và cải tiến}
+
+\begin{itemize}
+  \item Tích hợp cơ chế lưu trữ bền vững (hệ quản trị cơ sở dữ liệu hoặc hệ thống tập tin) cho tài khoản, bản mã và liên kết để đảm bảo dữ liệu không bị mất khi máy chủ khởi động lại.
+  \item Cấu hình cố định giá trị pepper và khóa ký JWT thông qua biến môi trường trong môi trường triển khai thực tế, thay vì sinh ngẫu nhiên mỗi lần khởi chạy.
+  \item Triển khai giao thức HTTPS ngay cả trong phạm vi mạng nội bộ nhằm mã hóa tầng truyền tải, bảo vệ mật khẩu đăng nhập khỏi nguy cơ nghe lén trên đường truyền.
+  \item Bổ sung tính năng xoay vòng khóa (key rotation), cơ chế thu hồi quyền chia sẻ (grant) đã cấp cho tài khoản khác và hệ thống ghi nhận nhật ký truy cập liên kết.
+  \item Tích hợp cơ chế giới hạn tần suất yêu cầu (rate limiting) đối với thao tác đăng nhập nhằm phòng chống tấn công vét cạn mật khẩu.
+  \item Đo lại thời gian Argon2id và AES-GCM trên Linux và macOS, để đối chiếu với số liệu Windows hiện có.
+  \item Hoàn thiện quy trình đóng gói đa nền tảng cho Windows, Linux và macOS với cùng một kịch bản cài đặt thư viện phụ thuộc.
+\end{itemize}
+
+\section{Kết luận}
+Hệ thống ứng dụng chia sẻ ghi chú bảo mật đã hoàn thành đầy đủ các yêu cầu cốt lõi của bài thực hành, bao gồm: cơ chế xác thực an toàn, mã hóa phía máy khách, chia sẻ đầu cuối và kiểm soát truy cập liên kết tạm thời.
+Kiến trúc phân tách đảm bảo máy chủ hoàn toàn không tiếp cận bản rõ cũng như khóa giải mã ghi chú.
+Toàn bộ các kịch bản kiểm thử tự động và kiểm thử thủ công đều đạt kết quả như kỳ vọng.
+
+\section{Bảng phân công và đánh giá thành viên}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\caption{Phân công công việc và mức độ hoàn thành của các thành viên}
+\label{tab:team}
+\begin{tabularx}{\textwidth}{@{}c c >{\RaggedRight\arraybackslash}p{3.6cm} L c@{}}
+\toprule
+\textbf{STT} & \textbf{MSSV} & \textbf{Họ và tên} & \textbf{Công việc} & \textbf{Mức độ} \\
+\midrule
+1 &
+24127017 &
+Nguyễn Ngọc Gia Bảo &
+Thiết kế và cài đặt mã hóa AES-256-GCM, sinh khóa riêng cho từng ghi chú, trao đổi khóa X25519, bọc khóa, quy tắc kiểm soát liên kết, kho dữ liệu máy chủ, giao diện web cục bộ; tích hợp các thành phần, hoàn thiện cơ chế pepper và thu gom liên kết hết hạn. &
+Hoàn thành \\
+\addlinespace
+2 &
+24127328 &
+Hồng Gia Bảo &
+Xây dựng phân hệ xác thực gồm đăng ký, đăng nhập, băm mật khẩu bằng Argon2id, cấp phát JWT và kiểm tra tiêu đề \texttt{Authorization: Bearer}. &
+Hoàn thành \\
+\addlinespace
+3 &
+24127215 &
+Lê Đinh Nguyên Phong &
+Phát triển máy chủ HTTP, lưu trữ bản mã, các API tạo, mở và hủy liên kết tạm thời, cùng API khóa công khai và chia sẻ giữa hai tài khoản. &
+Hoàn thành \\
+\addlinespace
+4 &
+24127356 &
+Huỳnh Bảo Gia &
+Phát triển giao diện dòng lệnh (CLI), kho khóa cục bộ (local vault), các chức năng tải lên, tải về, liệt kê, xóa, chia sẻ/nhận ghi chú, liên kết tạm thời và kiểm thử đầu cuối. &
+Hoàn thành \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\end{document}

@@ -4,11 +4,15 @@ Chạy một lệnh, mở trình duyệt, bấm theo 4 phần của đề. Mã h
 
 ## Chạy
 
-Build bản Release, rồi:
+Build bản Release, rồi chỉ chạy demo web khi không cần bật thêm máy chủ bằng tay:
 
 ```powershell
-.\demo-web.ps1
+powershell -ExecutionPolicy Bypass -File .\demo-web.ps1
 ```
+
+Script tự bật `note_server` ở cổng 8080 và `note_web` ở cổng 8081. Nếu cổng 8080 đã có máy chủ, script dùng lại máy chủ đó và không bật thêm tiến trình thứ hai.
+
+Demo CLI thì khác: chạy `note_server.exe 8080` trước, rồi mở `note_share.exe`. Không chạy `demo-web.ps1` song song với bước CLI nếu không cần trang web.
 
 Trình duyệt mở `http://127.0.0.1:8081`. Chuẩn bị `secret.txt` với nội dung `MAT-KHAU-BI-MAT`. Nhấn Enter trong PowerShell để tắt demo.
 
@@ -38,7 +42,7 @@ Máy local mã hóa AES-256-GCM trước khi file rời máy. Mỗi ghi chú m�
 4. Trong Network, request grant chỉ có `recipient_id`, `sender_public` và `wrapped_key`.
 5. Đăng nhập `bob`, bấm **Nhận**. File về đúng nội dung.
 
-Alice lấy khóa công khai X25519 của Bob, tạo khóa phiên, rồi bọc khóa ghi chú. Chỉ vault của Bob mở được gói đó.
+Alice tạo khóa X25519 tạm, lấy khóa công khai của Bob, tạo khóa phiên riêng cho lần chia sẻ đó, rồi bọc khóa ghi chú. Chỉ vault của Bob mở được gói đó.
 
 ## 4. Link tạm, hủy chia sẻ, xóa ghi chú
 

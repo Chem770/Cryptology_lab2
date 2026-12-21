@@ -66,11 +66,16 @@ TEST_F(CliGrant, SharesWrappedKeyForRecipientWithoutSendingSecrets) {
     const auto body = nlohmann::json::parse(req.body);
     ASSERT_EQ(body.size(), 3u);
     EXPECT_EQ(body.at("recipient_id").get<std::string>(), "bob");
-    EXPECT_EQ(body.at("sender_public").get<std::string>(), crypto::to_base64url(alice.public_key));
+    const auto encoded_sender = body.at("sender_public").get<std::string>();
+    EXPECT_NE(encoded_sender, crypto::to_base64url(alice.public_key));
     EXPECT_EQ(req.body.find(crypto::to_base64url(alice.secret_key)), std::string::npos);
     EXPECT_EQ(req.body.find(crypto::to_base64url(note_key)), std::string::npos);
+    const auto sender_bytes = crypto::from_base64url(encoded_sender);
+    ASSERT_EQ(sender_bytes.size(), bob.public_key.size());
+    crypto::X25519Public sender_public{};
+    std::copy(sender_bytes.begin(), sender_bytes.end(), sender_public.begin());
     const auto wrapped = crypto::from_base64url(body.at("wrapped_key").get<std::string>());
-    EXPECT_EQ(crypto::open_note_key(bob.secret_key, alice.public_key, wrapped), note_key);
+    EXPECT_EQ(crypto::open_note_key(bob.secret_key, sender_public, wrapped), note_key);
     res.set_content(R"({"grant_id":"grant-1"})", "application/json");
   });
   host.start();
@@ -215,7 +220,7 @@ TEST_F(CliGrant, MissingOrDamagedGrantsDoNotCreateOutput) {
     const auto bob = create_vault(api, "bob");
     const auto wrapped = crypto::seal_note_key_for(alice.secret_key, alice.public_key,
                                                    bob->key_pair().public_key, note_key);
-    const auto encoded_sender = crypto::to_base64url(alice.public_key);
+    const auto encoded_sender = crypto::to_base64url(wrapped.sender_public);
     const auto encoded_sealed = crypto::to_base64url(sealed);
     std::lock_guard guard(state_lock);
     rows = nlohmann::json::array({

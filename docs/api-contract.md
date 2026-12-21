@@ -60,4 +60,4 @@ Mọi giá trị nhị phân trong JSON dùng base64url không padding, qua `to_
 | POST | `/notes/{id}/grants` | `recipient_id`, `sender_public`, `wrapped_key` | lưu `KeyGrant`. `wrapped_key` là `serialize` của bản bọc khóa |
 | GET | `/grants` | | các grant của user đang đăng nhập, kèm `sealed_bytes` của ghi chú |
 
-Client gửi khóa bọc bằng `seal_note_key_for`. Client nhận bằng `open_note_key`, rồi `decrypt` ghi chú. Server chỉ lưu public key và bản bọc khóa.
+Client gửi khóa bọc bằng `seal_note_key_for`. Mỗi lần chia sẻ tạo một cặp X25519 tạm, dẫn xuất khóa phiên riêng với khóa công khai của người nhận, bọc khóa ghi chú, rồi xóa khóa phiên và khóa bí mật tạm. `sender_public` trong grant là khóa công khai tạm của lần chia sẻ đó. Client nhận bằng `open_note_key`, rồi `decrypt` ghi chú. Server chỉ lưu public key và bản bọc khóa.

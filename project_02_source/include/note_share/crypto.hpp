@@ -3,6 +3,7 @@
 // Person 1.
 // AES-256-GCM cho tung ghi chu, X25519 de tao khoa phien khi chia se.
 // Dung libsodium: crypto_aead_aes256gcm_* va crypto_scalarmult + crypto_generichash.
+// Moi lan chia se tao khoa X25519 tam, dan xuat khoa phien rieng, roi xoa khoa phien.
 // Khoa ghi chu khong bao gio nam trong body HTTP. Client dat khoa o fragment URL.
 
 #include <array>

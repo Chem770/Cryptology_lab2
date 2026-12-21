@@ -42,6 +42,9 @@ cmake --build build --config Release
 .\build\project_02_source\Release\note_share.exe
 ```
 
+Cấu hình bằng toolchain của vcpkg ở chế độ manifest, để lấy đúng baseline trong `vcpkg.json`.
+`cpp-httplib` cần bản 0.58.0 vì client gọi `httplib::encode_uri_component`. Bản cũ như 0.18.7 không có hàm này.
+
 Khi đã cài vcpkg và muốn chạy test:
 
 ```powershell
@@ -49,6 +52,8 @@ cmake -S . -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scr
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
+
+`BUILD_TESTS=ON` chạy cả unit test và E2E. Cần Python 3. Dùng đúng thư viện trong `vcpkg.json`; `cpp-httplib` phải là bản có `encode_uri_component`, bản đang dùng là 0.58.0.
 
 ## Người 1 bắt đầu từ đâu
 

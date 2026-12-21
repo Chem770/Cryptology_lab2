@@ -172,16 +172,23 @@ KeyBytes key_from_fragment(std::string_view fragment) {
 
 WrappedNoteKey seal_note_key_for(const X25519Secret& my_secret, const X25519Public& my_public,
                                  const X25519Public& recipient_public, const KeyBytes& note_key) {
-  auto session = derive_session_key(my_secret, recipient_public);
+  // Long-term identity keys stay in the vault. Each share uses a fresh ephemeral
+  // key so the session key is unique, then both secrets are wiped.
+  (void)my_secret;
+  (void)my_public;
+  auto ephemeral = generate_x25519_keypair();
+  auto session = derive_session_key(ephemeral.secret_key, recipient_public);
   try {
     const auto sealed = wrap_key(session, note_key);
     wipe(session);
+    wipe(ephemeral.secret_key);
     WrappedNoteKey grant;
-    grant.sender_public = my_public;
+    grant.sender_public = ephemeral.public_key;
     grant.wrapped_key = serialize(sealed);
     return grant;
   } catch (...) {
     wipe(session);
+    wipe(ephemeral.secret_key);
     throw;
   }
 }
