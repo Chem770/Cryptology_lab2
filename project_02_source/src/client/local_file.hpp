@@ -6,9 +6,15 @@
 #include <filesystem>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string_view>
 
 namespace note_share::client {
+
+class LocalFileInUse : public std::runtime_error {
+ public:
+  using std::runtime_error::runtime_error;
+};
 
 class LocalFileLock {
  public:

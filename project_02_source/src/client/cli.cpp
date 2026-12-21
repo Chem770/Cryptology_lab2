@@ -1,6 +1,7 @@
 #include "cli.hpp"
 
 #include "cli_commands.hpp"
+#include "local_file.hpp"
 #include "note_share/crypto.hpp"
 #include "note_share/share_link.hpp"
 #include "vault.hpp"
@@ -149,8 +150,11 @@ bool authenticate(CommandContext& context, std::string_view command, std::string
     context.output << "The local vault could not be opened. Existing files were left intact.\n";
     return true;
   }
-  if (context.session.vault_status() == VaultStatus::missing) {
+  const auto vault_status = context.session.vault_status();
+  if (vault_status == VaultStatus::missing) {
     context.output << "Local vault is missing. Use vault init when you need a vault.\n";
+  } else if (vault_status == VaultStatus::locked) {
+    context.output << kVaultLockedMessage << '\n';
   } else {
     context.output << "Local vault opened.\n";
   }
@@ -162,6 +166,7 @@ bool authenticate(CommandContext& context, std::string_view command, std::string
 struct Session::Profile {
   std::filesystem::path path;
   std::array<char, crypto_pwhash_STRBYTES> password_check{};
+  bool vault_locked = false;
 
   ~Profile() { sodium_memzero(password_check.data(), password_check.size()); }
 };
@@ -182,7 +187,12 @@ void Session::load_profile(const std::filesystem::path& directory, std::string_v
   vault_.reset();
   profile_ = std::make_unique<Profile>();
   profile_->path = Vault::profile_path(directory, origin, account_);
-  vault_ = Vault::open(profile_->path, password);
+  try {
+    vault_ = Vault::open(profile_->path, password);
+  } catch (const LocalFileInUse&) {
+    profile_->vault_locked = true;
+    return;
+  }
   if (!vault_ &&
       crypto_pwhash_str_alg(profile_->password_check.data(), password.data(), password.size(),
                             crypto_pwhash_OPSLIMIT_INTERACTIVE, crypto_pwhash_MEMLIMIT_INTERACTIVE,
@@ -215,6 +225,9 @@ Vault* Session::vault() const { return vault_.get(); }
 VaultStatus Session::vault_status() const {
   if (vault_) {
     return VaultStatus::ready;
+  }
+  if (profile_ && profile_->vault_locked) {
+    return VaultStatus::locked;
   }
   return profile_ && profile_->password_check.front() ? VaultStatus::missing : VaultStatus::unavailable;
 }
@@ -413,6 +426,8 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       } else {
         try {
           initialize_vault(context);
+        } catch (const LocalFileInUse&) {
+          output << kVaultLockedMessage << '\n';
         } catch (const std::exception&) {
           output << "Could not initialize the local vault or confirm its public key.\n";
         }

@@ -11,9 +11,12 @@ Vault* CommandContext::require_vault() const {
   if (!require_login()) {
     return nullptr;
   }
-  if (session.vault_status() == VaultStatus::missing) {
+  const auto vault_status = session.vault_status();
+  if (vault_status == VaultStatus::missing) {
     output << "Local vault is missing. Use vault init to create one.\n";
-  } else if (session.vault_status() == VaultStatus::unavailable) {
+  } else if (vault_status == VaultStatus::locked) {
+    output << kVaultLockedMessage << '\n';
+  } else if (vault_status == VaultStatus::unavailable) {
     output << "The local vault could not be opened. Sign in again after checking it.\n";
   }
   return session.vault();

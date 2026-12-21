@@ -63,7 +63,7 @@ NativeFile::Handle lock_handle(fs::path path) {
                                 OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (lock == NativeFile::invalid) {
     if (GetLastError() == ERROR_SHARING_VIOLATION) {
-      throw std::runtime_error("This vault is already open.");
+      throw LocalFileInUse("This vault is already open.");
     }
     throw std::runtime_error("Could not open the vault lock.");
   }
@@ -76,7 +76,7 @@ NativeFile::Handle lock_handle(fs::path path) {
     const auto error = errno;
     ::close(lock);
     if (error == EWOULDBLOCK || error == EAGAIN) {
-      throw std::runtime_error("This vault is already open.");
+      throw LocalFileInUse("This vault is already open.");
     }
     throw std::runtime_error("Could not lock the vault.");
   }

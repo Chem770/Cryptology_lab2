@@ -81,9 +81,12 @@ TEST_F(CliWorkflow, RegistersAndSignsInWithoutLoggingCredentials) {
   EXPECT_FALSE(std::filesystem::exists(Vault::profile_path(directory, api.origin(), "alice")));
 }
 
-TEST_F(CliWorkflow, DistinguishesWrongPasswordOpenedVaultAndUnavailableVault) {
+TEST_F(CliWorkflow, DistinguishesWrongPasswordOpenVaultLockedVaultAndDamagedVault) {
   LoopbackServer host;
   login_route(host);
+  host.server.Get("/notes", [](const httplib::Request&, httplib::Response& response) {
+    response.set_content(R"({"notes":[]})", "application/json");
+  });
   host.start();
   const ApiClient api(host.origin());
   EXPECT_NE(execute(api, "login alice\nwrong\nexit\n").find("Invalid account name or password."),
@@ -92,11 +95,25 @@ TEST_F(CliWorkflow, DistinguishesWrongPasswordOpenedVaultAndUnavailableVault) {
   const auto path = Vault::profile_path(directory, api.origin(), "alice");
   const auto key = Vault::create(path, kPassword)->key_pair().public_key;
   EXPECT_NE(execute(api, sign_in() + "exit\n").find("Local vault opened."), std::string::npos);
-  const auto locked = Vault::open(path, kPassword);
-  const auto output = execute(api, sign_in() + "status\nexit\n");
-  EXPECT_NE(output.find("The local vault could not be opened."), output.npos);
-  EXPECT_NE(output.find("Signed in."), output.npos);
-  EXPECT_EQ(locked->key_pair().public_key, key);
+  {
+    const auto locked = Vault::open(path, kPassword);
+    const auto output = execute(api, sign_in() + "status\nlist\nvault init\ndownload note out.bin\nexit\n");
+    EXPECT_NE(output.find("Signed in.\nThe local vault is already open in another CLI session."), output.npos);
+    EXPECT_NE(output.find("Signed in as alice."), output.npos);
+    EXPECT_NE(output.find("No notes."), output.npos);
+    const auto first = output.find("note-share> The local vault is already open in another CLI session.");
+    ASSERT_NE(first, output.npos);
+    EXPECT_NE(output.find("note-share> The local vault is already open in another CLI session.", first + 1),
+              output.npos);
+    EXPECT_EQ(locked->key_pair().public_key, key);
+  }
+  EXPECT_NE(execute(api, sign_in() + "exit\n").find("Local vault opened."), std::string::npos);
+
+  write_bytes(path, "damaged vault");
+  const auto damaged = execute(api, sign_in() + "exit\n");
+  EXPECT_NE(damaged.find("The local vault could not be opened. Existing files were left intact."), damaged.npos);
+  EXPECT_EQ(damaged.find("already open"), damaged.npos);
+  EXPECT_EQ(read_bytes(path), "damaged vault");
 }
 
 TEST_F(CliWorkflow, FailedAccountSwitchReportsAndKeepsTheCurrentSession) {

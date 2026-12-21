@@ -5,6 +5,9 @@
 
 namespace note_share::client {
 
+inline constexpr std::string_view kVaultLockedMessage =
+    "The local vault is already open in another CLI session. Close that session and sign in again.";
+
 struct CommandContext {
   const ApiClient& api;
   Session& session;

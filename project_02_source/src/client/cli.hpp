@@ -13,7 +13,7 @@ namespace note_share::client {
 class Vault;
 class ApiClient;
 
-enum class VaultStatus { ready, missing, unavailable };
+enum class VaultStatus { ready, missing, locked, unavailable };
 
 class Session {
  public:
