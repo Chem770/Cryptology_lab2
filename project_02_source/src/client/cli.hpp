@@ -20,9 +20,8 @@ class Session {
   Session();
   ~Session();
 
-  void begin(std::string_view token);
-  void load_profile(std::string_view account, const std::filesystem::path& directory,
-                    std::string_view origin, std::string_view password);
+  void begin(std::string_view token, std::string_view account);
+  void load_profile(const std::filesystem::path& directory, std::string_view origin, std::string_view password);
   void set_vault(std::unique_ptr<Vault> vault);
   void clear() noexcept;
   std::string_view token() const;
@@ -35,6 +34,7 @@ class Session {
  private:
   struct Profile;
   std::vector<char> token_;
+  std::string account_;
   std::unique_ptr<Profile> profile_;
   std::unique_ptr<Vault> vault_;
 };

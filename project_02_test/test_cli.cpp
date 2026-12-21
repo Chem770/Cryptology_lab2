@@ -17,12 +17,12 @@ TEST(Cli, ParsesQuotedPathsWithoutChangingBackslashes) {
 
 TEST(Cli, RunsMultipleCommandsAndSignsOutWithoutPrintingInput) {
   Session session;
-  session.begin("session-token");
+  session.begin("session-token", "alice");
   std::istringstream input("status\nunknown command-secret\nhelp unexpected\nhelp\nlogout\nstatus\nexit\nstatus\n");
   std::ostringstream output;
   EXPECT_EQ(run_cli(input, output, session), 0);
   const auto text = output.str();
-  EXPECT_NE(text.find("Signed in."), std::string::npos);
+  EXPECT_NE(text.find("Signed in as alice."), std::string::npos);
   EXPECT_NE(text.find("Unknown command."), std::string::npos);
   EXPECT_NE(text.find("does not take arguments"), std::string::npos);
   EXPECT_NE(text.find("Commands:"), std::string::npos);
@@ -37,7 +37,7 @@ TEST(Cli, RunsMultipleCommandsAndSignsOutWithoutPrintingInput) {
 
 TEST(Cli, ClearsSessionOnEndOfInput) {
   Session session;
-  session.begin("old-token");
+  session.begin("old-token", "alice");
   std::istringstream input("help\n");
   std::ostringstream output;
   EXPECT_EQ(run_cli(input, output, session), 0);

@@ -99,11 +99,38 @@ TEST_F(CliWorkflow, DistinguishesWrongPasswordOpenedVaultAndUnavailableVault) {
   EXPECT_EQ(locked->key_pair().public_key, key);
 }
 
+TEST_F(CliWorkflow, FailedAccountSwitchReportsAndKeepsTheCurrentSession) {
+  LoopbackServer host;
+  host.server.Post("/login", [](const httplib::Request& request, httplib::Response& response) {
+    const auto body = nlohmann::json::parse(request.body);
+    if (body.at("username") == "alice") {
+      response.set_content(nlohmann::json{{"token", kToken}}.dump(), "application/json");
+    } else if (body.at("password") == kPassword) {
+      response.set_content(R"({"token":"bob-token"})", "application/json");
+    } else {
+      response.status = 401;
+      response.set_content(R"({"error":"wrong credentials"})", "application/json");
+    }
+  });
+  host.server.Get("/notes", [](const httplib::Request& request, httplib::Response& response) {
+    EXPECT_EQ(request.get_header_value("Authorization"), "Bearer " + std::string(kToken));
+    response.set_content(R"({"notes":[]})", "application/json");
+  });
+  host.start();
+
+  const auto output = execute(ApiClient(host.origin()), sign_in() +
+      "login bob\nwrong\nstatus\nlist\nlogin bob\n" + std::string(kPassword) + "\nstatus\nlogout\nstatus\n");
+  EXPECT_NE(output.find("Invalid account name or password.\nStill signed in as alice."), output.npos);
+  EXPECT_NE(output.find("note-share> Signed in as alice."), output.npos);
+  EXPECT_NE(output.find("note-share> No notes."), output.npos);
+  EXPECT_NE(output.find("note-share> Signed in as bob.\nnote-share> Signed out.\nnote-share> Signed out."), output.npos);
+}
+
 TEST_F(CliWorkflow, UnauthorizedResponseClearsCredentialsAndPasswordCheck) {
   Session session;
-  session.begin(kToken);
+  session.begin(kToken, "alice");
   const ApiClient api;
-  session.load_profile("alice", directory, api.origin(), kPassword);
+  session.load_profile(directory, api.origin(), kPassword);
   ASSERT_EQ(session.vault_status(), VaultStatus::missing);
   EXPECT_TRUE(session.matches_password(kPassword));
   EXPECT_FALSE(session.matches_password("incorrect"));
@@ -112,6 +139,7 @@ TEST_F(CliWorkflow, UnauthorizedResponseClearsCredentialsAndPasswordCheck) {
   CommandContext context{api, session, input, output, directory};
   EXPECT_FALSE(context.accept({ApiError::http, 401, {}}));
   EXPECT_TRUE(session.token().empty());
+  EXPECT_TRUE(session.account().empty());
   EXPECT_FALSE(session.matches_password(kPassword));
   EXPECT_NE(output.str().find("Sign in again."), std::string::npos);
 }
@@ -582,7 +610,7 @@ TEST_F(CliWorkflow, DeniedLinksAndDamagedCiphertextDoNotCreateOutput) {
   const auto output = execute(api, sign_in() +
       "open-link /s/denied#k=" + fragment + " \"" + denied.generic_string() + "\"\nstatus\n" +
       "open-link /s/damaged#k=" + fragment + " \"" + damaged.generic_string() + "\"\nexit\n");
-  EXPECT_NE(output.find("Link access denied by the server (HTTP 403).\nnote-share> Signed in."), output.npos);
+  EXPECT_NE(output.find("Link access denied by the server (HTTP 403).\nnote-share> Signed in as alice."), output.npos);
   EXPECT_EQ(output.find("some refusal reason"), output.npos);
   EXPECT_NE(output.find("Could not verify or save the shared note"), output.npos);
   EXPECT_EQ(requests.load(), 2);

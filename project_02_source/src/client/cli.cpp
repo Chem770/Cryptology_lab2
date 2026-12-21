@@ -94,18 +94,18 @@ void show_api_failure(const ApiResponse& response, std::ostream& output) {
   }
 }
 
-void authenticate(CommandContext& context, std::string_view command, std::string_view account) {
+bool authenticate(CommandContext& context, std::string_view command, std::string_view account) {
   if (account.empty() || account.find('\0') != account.npos) {
     context.output << "An account name is required.\n";
-    return;
+    return false;
   }
   const auto password = read_password(context.input, context.output);
   if (!password) {
-    return;
+    return false;
   }
   if (password->view().empty()) {
     context.output << "A password is required.\n";
-    return;
+    return false;
   }
 
   const bool registering = command == "register";
@@ -122,44 +122,44 @@ void authenticate(CommandContext& context, std::string_view command, std::string
     } else {
       show_api_failure(response, context.output);
     }
-    return;
+    return false;
   }
   if (registering) {
     context.output << "Account registered. Use login to sign in.\n";
-    return;
+    return true;
   }
 
   auto token_field = response.body.find("token");
   if (token_field == response.body.end() || !token_field->is_string()) {
     context.output << "Invalid login response from server.\n";
-    return;
+    return false;
   }
   auto& token = token_field->get_ref<std::string&>();
   const WipeString wipe_token{token};
   if (token.empty() || std::ranges::any_of(token, [](unsigned char ch) { return ch <= 0x20 || ch >= 0x7f; })) {
     context.output << "Invalid login response from server.\n";
-    return;
+    return false;
   }
-  context.session.begin(token);
+  context.session.begin(token, account);
   context.output << "Signed in.\n";
   try {
     const auto directory = context.vault_directory.empty() ? default_vault_directory() : context.vault_directory;
-    context.session.load_profile(account, directory, context.api.origin(), password->view());
+    context.session.load_profile(directory, context.api.origin(), password->view());
   } catch (const std::runtime_error&) {
     context.output << "The local vault could not be opened. Existing files were left intact.\n";
-    return;
+    return true;
   }
   if (context.session.vault_status() == VaultStatus::missing) {
     context.output << "Local vault is missing. Use vault init when you need a vault.\n";
   } else {
     context.output << "Local vault opened.\n";
   }
+  return true;
 }
 
 }  // namespace
 
 struct Session::Profile {
-  std::string account;
   std::filesystem::path path;
   std::array<char, crypto_pwhash_STRBYTES> password_check{};
 
@@ -169,18 +169,19 @@ struct Session::Profile {
 Session::Session() = default;
 Session::~Session() { clear(); }
 
-void Session::begin(std::string_view token) {
-  std::vector<char> next(token.begin(), token.end());
+void Session::begin(std::string_view token, std::string_view account) {
+  std::string next_account(account);
+  std::vector<char> next_token(token.begin(), token.end());
   clear();
-  token_ = std::move(next);
+  token_ = std::move(next_token);
+  account_ = std::move(next_account);
 }
 
-void Session::load_profile(std::string_view account, const std::filesystem::path& directory,
-                           std::string_view origin, std::string_view password) {
+void Session::load_profile(const std::filesystem::path& directory, std::string_view origin,
+                           std::string_view password) {
   vault_.reset();
   profile_ = std::make_unique<Profile>();
-  profile_->account = account;
-  profile_->path = Vault::profile_path(directory, origin, account);
+  profile_->path = Vault::profile_path(directory, origin, account_);
   vault_ = Vault::open(profile_->path, password);
   if (!vault_ &&
       crypto_pwhash_str_alg(profile_->password_check.data(), password.data(), password.size(),
@@ -201,6 +202,7 @@ void Session::set_vault(std::unique_ptr<Vault> vault) {
 void Session::clear() noexcept {
   vault_.reset();
   profile_.reset();
+  account_.clear();
   if (!token_.empty()) {
     sodium_memzero(token_.data(), token_.size());
     token_.clear();
@@ -208,7 +210,7 @@ void Session::clear() noexcept {
 }
 
 std::string_view Session::token() const { return {token_.data(), token_.size()}; }
-std::string_view Session::account() const { return profile_ ? std::string_view(profile_->account) : std::string_view{}; }
+std::string_view Session::account() const { return account_; }
 Vault* Session::vault() const { return vault_.get(); }
 VaultStatus Session::vault_status() const {
   if (vault_) {
@@ -390,14 +392,18 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
     }
     const auto& command = args->front();
     if (command == "register" || command == "login") {
+      bool authenticated = false;
       if (args->size() != 2) {
         output << "Usage: " << command << " <account>\n";
       } else {
         try {
-          authenticate(context, command, (*args)[1]);
+          authenticated = authenticate(context, command, (*args)[1]);
         } catch (const std::exception&) {
           output << "Could not complete the authentication request.\n";
         }
+      }
+      if (command == "login" && !authenticated && !session.token().empty()) {
+        output << "Still signed in as " << display_text(session.account()) << ".\n";
       }
       continue;
     }
@@ -452,7 +458,11 @@ int run_cli(std::istream& input, std::ostream& output, Session& session, const A
       session.clear();
       output << "Signed out.\n";
     } else if (command == "status") {
-      output << (session.token().empty() ? "Signed out.\n" : "Signed in.\n");
+      if (session.token().empty()) {
+        output << "Signed out.\n";
+      } else {
+        output << "Signed in as " << display_text(session.account()) << ".\n";
+      }
     } else {
       output << "Commands: register <account>, login <account>, vault init, list, delete <note_id>, "
                 "upload <path>, upload attach <pending_id> <note_id>, download <note_id> <output>, "
