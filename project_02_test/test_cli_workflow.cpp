@@ -314,6 +314,7 @@ TEST_F(CliWorkflow, UploadsBinaryAndEmptyFilesAndDownloadsAfterRestart) {
   write_bytes(directory / "empty file.bin", "");
   std::mutex note_lock;
   std::map<std::string, std::string> sealed_notes;
+  std::atomic<int> download_requests = 0;
   LoopbackServer host;
   login_route(host);
   host.server.Post("/notes", [&](const httplib::Request& request, httplib::Response& response) {
@@ -331,6 +332,7 @@ TEST_F(CliWorkflow, UploadsBinaryAndEmptyFilesAndDownloadsAfterRestart) {
     response.set_content(nlohmann::json{{"note_id", note_id}}.dump(), "application/json");
   });
   host.server.Get(R"(/notes/([^/]+))", [&](const httplib::Request& request, httplib::Response& response) {
+    ++download_requests;
     std::lock_guard guard(note_lock);
     const auto id = request.matches[1].str();
     auto sealed = sealed_notes.at(id == "damaged-note" ? "binary-note" : id);
@@ -370,17 +372,23 @@ TEST_F(CliWorkflow, UploadsBinaryAndEmptyFilesAndDownloadsAfterRestart) {
   const auto binary_copy = directory / "binary copy.bin";
   const auto empty_copy = directory / "empty copy.bin";
   const auto damaged_copy = directory / "damaged copy.bin";
+  const auto missing_directory = directory / "not created";
   const auto downloaded = execute(api, sign_in() + "download binary-note " + command_path(binary_copy) + "\n" +
                                           "download empty-note " + command_path(empty_copy) + "\n" +
                                           "download damaged-note " + command_path(damaged_copy) + "\n" +
-                                          "download empty-note " + command_path(binary_copy) + "\nexit\n");
+                                          "download empty-note " + command_path(binary_copy) + "\n" +
+                                          "download binary-note " + command_path(missing_directory / "copy.bin") +
+                                          "\nexit\n");
   EXPECT_NE(downloaded.find("Downloaded note: binary-note"), downloaded.npos);
   EXPECT_NE(downloaded.find("Downloaded note: empty-note"), downloaded.npos);
   EXPECT_NE(downloaded.find("Could not verify or save"), downloaded.npos);
   EXPECT_NE(downloaded.find("Output file already exists"), downloaded.npos);
+  EXPECT_NE(downloaded.find("Output directory does not exist."), downloaded.npos);
+  EXPECT_EQ(download_requests.load(), 3);
   EXPECT_EQ(read_bytes(binary_copy), binary);
   EXPECT_TRUE(read_bytes(empty_copy).empty());
   EXPECT_FALSE(fs::exists(damaged_copy));
+  EXPECT_FALSE(fs::exists(missing_directory));
 }
 
 TEST_F(CliWorkflow, AttachesPendingUploadAfterLocalSaveFailureWithoutReuploading) {

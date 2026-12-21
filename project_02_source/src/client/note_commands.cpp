@@ -204,8 +204,7 @@ void download_note(CommandContext& context, std::string_view note_id, const fs::
     context.output << "The local key for this note is missing.\n";
     return;
   }
-  if (fs::exists(destination)) {
-    context.output << "Output file already exists. Choose a different path.\n";
+  if (!context.can_create_output(destination)) {
     return;
   }
   try {
