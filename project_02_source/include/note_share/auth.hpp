@@ -1,6 +1,5 @@
 #pragma once
 
-// Person 2.
 // Mat khau: HMAC voi pepper cua server, roi Argon2id (moi user mot salt).
 // Phien: JWT ky bang HMAC, server giu secret.
 

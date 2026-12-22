@@ -1,68 +1,75 @@
 # Lab 02 — Ứng dụng chia sẻ ghi chú
 
-Đồ án Nhập môn mã hóa mật mã. Repo này là bản làm việc của nhóm. Bài nộp cuối vẫn là file zip theo cấu trúc trong đề (`project_02_source`, `project_02_report`, `project_02_test`).
+Đồ án Nhập môn mã hóa mật mã. Ứng dụng mã hóa ghi chú trên máy người dùng trước khi gửi lên máy chủ.
 
-Đề gốc: `Lab02 (2).pdf`.
+Cấu trúc bài nộp:
 
-Ngôn ngữ: C++20. Thư viện mã hóa: [libsodium](https://libsodium.gitbook.io/). Các thư viện khai báo trong `vcpkg.json`.
+- `project_02_source`: mã nguồn, CMake, thư viện và hướng dẫn chạy
+- `project_02_report`: báo cáo PDF
+- `project_02_test`: kiểm thử
 
-[Demo web cho giảng viên](docs/web-demo.md)
+Ngôn ngữ: C++20. Thư viện mã hóa bắt buộc: libsodium. Các thư viện khác khai báo trong `project_02_source/vcpkg.json`.
 
-[Hướng dẫn demo CLI với hai tài khoản trên Windows](docs/cli-demo.md)
+## Yêu cầu
 
-## Hợp đồng công việc
+- CMake 3.20 trở lên
+- Trình biên dịch C++20: MSVC, GCC hoặc Clang
+- vcpkg ở chế độ manifest
+- Python 3 nếu chạy kiểm thử
 
-Đổi chữ ký hàm thì báo cả nhóm trước. Chi tiết request nằm ở `docs/api-contract.md`.
+Cấu hình bằng toolchain của vcpkg để lấy đúng baseline. `cpp-httplib` phải là bản 0.58.0 vì client gọi `httplib::encode_uri_component`. Bản cũ như 0.18.7 không có hàm này. Nếu máy đã cài bản cũ, xóa `vcpkg_installed` rồi cấu hình lại.
 
-### Đã xong
+Giải nén bài nộp, rồi mở terminal tại thư mục chứa ba thư mục chính.
 
-| Phần | Gồm | File |
-|---|---|---|
-| Người 1 | AES-256-GCM, khóa từng ghi chú, X25519, bọc khóa, fragment URL, `access_allowed` | `src/crypto/crypto.cpp`, `src/share/access.cpp` |
-| Phụ cho người 4 | `seal_note_key_for`, `open_note_key`, `to_base64url`, `from_base64url` | `src/crypto/crypto.cpp` |
-| Phụ cho người 3 | `KeyStore`, `NoteStore`, `ShareStore`, `create_share_id` | `src/server/key_store.cpp`, `src/server/note_store.cpp`, `src/server/share_store.cpp` |
+Trên Windows, nếu PowerShell báo không nhận ra `cmake` hoặc `ctest`, mở **Developer PowerShell for VS**. Đặt `VCPKG_ROOT` tới thư mục vcpkg trước khi cấu hình. Với Visual Studio, đường dẫn thường là `C:\Program Files\Microsoft Visual Studio\<phiên bản>\Community\VC\vcpkg`.
 
-Ba file kho không viết lại. Người 3 chỉ gọi.
-
-### Còn lại
-
-| Người | Việc còn lại | File được sửa |
-|---|---|---|
-| 2 | Đăng ký, đăng nhập, Argon2id, JWT, `authenticate_header` | `project_02_source/src/auth/`, `project_02_test/test_auth.cpp` |
-| 3 | HTTP server. Ghi chú gọi `NoteStore`, link gọi `ShareStore`, khóa gọi `KeyStore`. Route cần đăng nhập gọi `authenticate_header`. Mở link gọi `access_allowed`, rồi `count_view` | file HTTP mới trong `project_02_source/src/server/`, `project_02_test/test_server.cpp` |
-| 4 | CLI. Upload gọi `encrypt`, tải gọi `decrypt`, chia sẻ gọi `seal_note_key_for`, nhận gọi `open_note_key` | `project_02_source/src/client/`, `project_02_test/test_e2e.cpp` |
-
-## Build bản khung
-
-Cần CMake 3.20+ và MSVC, Clang, hoặc GCC. Bản khung chưa cần libsodium.
+## Biên dịch
 
 ```powershell
-cmake -S . -B build
+cmake -S project_02_source -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
 cmake --build build --config Release
-.\build\project_02_source\Release\note_share.exe
 ```
 
-Cấu hình bằng toolchain của vcpkg ở chế độ manifest, để lấy đúng baseline trong `vcpkg.json`.
-`cpp-httplib` cần bản 0.58.0 vì client gọi `httplib::encode_uri_component`. Bản cũ như 0.18.7 không có hàm này.
+Trên Windows, chương trình nằm ở `build\Release\`.
 
-Khi đã cài vcpkg và muốn chạy test:
+## Chạy demo dòng lệnh
+
+Mở máy chủ ở một cửa sổ:
 
 ```powershell
-cmake -S . -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
+.\build\Release\note_server.exe 8080
+```
+
+Mở CLI ở cửa sổ khác:
+
+```powershell
+.\build\Release\note_share.exe --server http://127.0.0.1:8080
+```
+
+Hướng dẫn hai tài khoản: [docs/cli-demo.md](docs/cli-demo.md).
+
+## Chạy demo web
+
+Cổng 8081 phải đang trống. Script tự bật trang web ở cổng 8081. Nếu cổng 8080 chưa có máy chủ, script cũng bật `note_server`; nếu cổng 8080 đã mở, script dùng lại máy chủ đó.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\project_02_source\demo-web.ps1
+```
+
+Trình duyệt mở `http://127.0.0.1:8081`. Hướng dẫn demo: [docs/web-demo.md](docs/web-demo.md).
+
+## Kiểm thử
+
+Cần Python 3. `BUILD_TESTS=ON` chạy cả unit test và E2E, tổng cộng 75 kiểm thử.
+
+```powershell
+cmake -S project_02_source -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT\scripts\buildsystems\vcpkg.cmake"
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-`BUILD_TESTS=ON` chạy cả unit test và E2E. Cần Python 3. Dùng đúng thư viện trong `vcpkg.json`; `cpp-httplib` phải là bản có `encode_uri_component`, bản đang dùng là 0.58.0.
+## Tài liệu thêm
 
-## Người 1 bắt đầu từ đâu
-
-1. Cài libsodium qua vcpkg: `vcpkg install libsodium`.
-2. Bỏ comment hai dòng `find_package` / `target_link_libraries` trong `project_02_source/CMakeLists.txt`.
-3. Viết các hàm trong `src/crypto/crypto.cpp`. Hàm `is_implemented()` đổi thành `return true` khi xong.
-4. Viết `access_allowed` trong `src/share/access.cpp`. Hàm `rules_implemented()` đổi thành `return true` khi xong. `max_views == 0` nghĩa là không giới hạn lượt. Hết hạn khi `now_unix >= expires_at_unix`.
-5. Chạy `test_crypto.cpp` và `test_share_link.cpp`. Các test đang skip sẽ chạy thật.
-
-Trong libsodium dùng `crypto_aead_aes256gcm_encrypt` / `crypto_aead_aes256gcm_decrypt` (AES-256-GCM). Kiểm tra `crypto_aead_aes256gcm_is_available()` trước khi mã hóa. Khóa phiên: `crypto_scalarmult` rồi `crypto_generichash` để hai phía ra cùng một khóa 32 byte. Xóa khóa bằng `sodium_memzero`.
-
-`decrypt` và `unwrap_key` ném `std::runtime_error` khi tag sai hoặc khóa sai.
+- Hợp đồng API: [docs/api-contract.md](docs/api-contract.md)
+- Demo web: [docs/web-demo.md](docs/web-demo.md)
+- Demo CLI: [docs/cli-demo.md](docs/cli-demo.md)

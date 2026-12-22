@@ -5,7 +5,7 @@
 #define REQUIRE_RULES()                                          \
   do {                                                           \
     if (!note_share::rules_implemented()) {                      \
-      GTEST_SKIP() << "Person 1: access_allowed chua implement"; \
+      GTEST_SKIP() << "access_allowed is not implemented"; \
     }                                                            \
   } while (0)
 

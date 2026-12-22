@@ -1,6 +1,5 @@
 #pragma once
 
-// Person 3 goi tu HTTP handler.
 // Tao link, huy link, tang luot xem. Dieu kien mo link van la access_allowed.
 
 #include "note_share/share_link.hpp"

@@ -1,26 +1,30 @@
 # Demo CLI với hai tài khoản trên Windows
 
-Cần `note_share.exe` và `note_server.exe` đã tích hợp xác thực. Bản máy chủ dùng trong demo được ghép từ nhánh `http-server` tại `f1dc1e1` và nhánh `auth-password-jwt` tại `75ebc70`. Dùng địa chỉ loopback và tài khoản thử nghiệm trên một máy chủ mới. Mở ba cửa sổ PowerShell để giữ máy chủ và hai phiên CLI chạy cùng lúc.
+Cần `note_share.exe` và `note_server.exe` đã build bản Release. Dùng địa chỉ loopback và tài khoản thử nghiệm trên một máy chủ mới. Mở ba cửa sổ PowerShell để giữ máy chủ và hai phiên CLI chạy cùng lúc.
+
+Giả sử bài đã được giải nén và build theo `README.md`, chương trình nằm ở `build\Release\`. Thay `$root` bằng đường dẫn thư mục chứa ba thư mục nộp bài.
 
 ## Chuẩn bị
 
-Trong cửa sổ máy chủ, tạo thư mục cho lần demo và một tệp nhị phân thử nghiệm. Thay đường dẫn mẫu bằng đường dẫn tuyệt đối tới các executable đã build.
+Trong cửa sổ máy chủ:
 
 ```powershell
+$root = 'C:\path\to\unzipped'
 $demo = Join-Path $env:TEMP ('note-share-demo-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $demo
 [IO.File]::WriteAllBytes((Join-Path $demo 'demo note.bin'), [byte[]](0..255))
 $demo
 Set-Location -LiteralPath $demo
-& 'C:\path\to\note_server.exe' 8080
+& (Join-Path $root 'build\Release\note_server.exe') 8080
 ```
 
-Trong hai cửa sổ CLI, gán `$demo` bằng đường dẫn vừa in. Dùng `alice` làm `$profile` ở cửa sổ Alice và `bob` ở cửa sổ Bob. Giữ nguyên `$env:LOCALAPPDATA` này khi mở lại CLI của cùng tài khoản.
+Trong hai cửa sổ CLI, gán `$root` như trên và gán `$demo` bằng đường dẫn vừa in. Dùng `alice` làm `$profile` ở cửa sổ Alice và `bob` ở cửa sổ Bob. Giữ nguyên `$env:LOCALAPPDATA` này khi mở lại CLI của cùng tài khoản.
 
 ```powershell
+$root = 'C:\path\to\unzipped'
 $demo = 'C:\path\printed\above'
 $profile = 'alice' # Cửa sổ Bob dùng 'bob'.
-$cli = 'C:\path\to\note_share.exe'
+$cli = Join-Path $root 'build\Release\note_share.exe'
 $env:LOCALAPPDATA = Join-Path $demo $profile
 Set-Location -LiteralPath $demo
 & $cli --server http://127.0.0.1:8080

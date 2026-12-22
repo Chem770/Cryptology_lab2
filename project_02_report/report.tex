@@ -169,29 +169,32 @@ Bốn kỹ thuật mật mã trọng tâm được tích hợp trong hệ thốn
 
 \subsection{Hướng dẫn biên dịch và thực thi}
 Môi trường biên dịch yêu cầu CMake phiên bản từ 3.20 trở lên, trình biên dịch hỗ trợ chuẩn C++20 và trình quản lý gói \texttt{vcpkg} hoạt động ở chế độ manifest.
-Danh sách các thư viện phụ thuộc được khai báo đầy đủ trong tập tin \texttt{vcpkg.json}, kèm baseline để cài đúng phiên bản.
+Danh sách các thư viện phụ thuộc được khai báo đầy đủ trong tập tin \texttt{project\_02\_source/vcpkg.json}, kèm baseline để cài đúng phiên bản.
 Thư viện \texttt{cpp-httplib} phải là bản 0.58.0, vì mã máy khách gọi hàm \texttt{httplib::encode\_uri\_component}.
 Bản cũ như 0.18.7 không có hàm này, nên quá trình biên dịch tập tin \texttt{api\_client.cpp} sẽ báo lỗi.
 Nếu máy đã cài sẵn bản cũ, cần xóa thư mục \texttt{vcpkg\_installed} rồi cấu hình lại bằng toolchain của \texttt{vcpkg}.
+Trên Windows, nếu PowerShell không nhận ra \texttt{cmake} hoặc \texttt{ctest}, mở Developer PowerShell for Visual Studio.
+Đặt biến \texttt{VCPKG\_ROOT} tới thư mục \texttt{vcpkg} trước khi cấu hình.
 
 \begin{enumerate}
   \item Cấu hình bản phát hành (Release) với toolchain của \texttt{vcpkg} và tiến hành biên dịch:
 \begin{lstlisting}[language=bash]
-cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
+cmake -S project_02_source -B build -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
 cmake --build build --config Release
 \end{lstlisting}
   \item Trình diễn bằng giao diện dòng lệnh. Mở máy chủ tại cổng 8080 ở một cửa sổ:
 \begin{lstlisting}[language=bash]
-.\build\project_02_source\Release\note_server.exe 8080
+.\build\Release\note_server.exe 8080
 \end{lstlisting}
   Sau đó mở \texttt{note\_share} ở một cửa sổ khác:
 \begin{lstlisting}[language=bash]
-.\build\project_02_source\Release\note_share.exe --server http://127.0.0.1:8080
+.\build\Release\note_share.exe --server http://127.0.0.1:8080
 \end{lstlisting}
-  \item Trình diễn bằng giao diện web cục bộ. Chỉ chạy \texttt{demo-web.ps1} khi cổng 8080 và cổng 8081 đang trống.
-  Kịch bản này tự khởi chạy máy chủ 8080 và trang web 8081, nên không chạy \texttt{note\_server.exe} trước lệnh dưới đây:
+  \item Trình diễn bằng giao diện web cục bộ. Cổng 8081 phải đang trống.
+  Kịch bản này tự khởi chạy trang web 8081. Nếu cổng 8080 chưa có máy chủ, kịch bản cũng bật \texttt{note\_server}; nếu cổng 8080 đã mở, kịch bản dùng lại máy chủ đó.
+  Không chạy thêm \texttt{note\_server.exe} trước lệnh dưới đây khi cổng 8080 đang trống:
 \begin{lstlisting}[language=bash]
-powershell -ExecutionPolicy Bypass -File .\demo-web.ps1
+powershell -ExecutionPolicy Bypass -File .\project_02_source\demo-web.ps1
 \end{lstlisting}
 \end{enumerate}
 
@@ -204,7 +207,7 @@ Trên hệ điều hành Windows, trong trường hợp chính sách thực thi 
 Tiến hành cấu hình lại dự án với cờ \texttt{BUILD\_TESTS=ON}, biên dịch và chạy \texttt{ctest}.
 Khi bật kiểm thử, CMake tự gắn 4 kịch bản đầu cuối với tiến trình \texttt{note\_server} vừa biên dịch, nên các lệnh dưới đây chạy đủ 75 kiểm thử:
 \begin{lstlisting}[language=bash]
-cmake -S . -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
+cmake -S project_02_source -B build -DBUILD_TESTS=ON -DCMAKE_TOOLCHAIN_FILE="%VCPKG_ROOT%\scripts\buildsystems\vcpkg.cmake"
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 \end{lstlisting}
@@ -549,7 +552,7 @@ Các nhóm kịch bản kiểm thử cốt lõi bao phủ đầy đủ yêu cầ
 \end{itemize}
 
 \subsection{Kết quả kiểm thử}
-Kết quả thực thi kiểm thử vào ngày 21 tháng 12 năm 2026 trên hệ điều hành Windows (bản biên dịch Release) ghi nhận như sau:
+Kết quả thực thi kiểm thử vào ngày 22 tháng 12 năm 2026 trên hệ điều hành Windows (bản biên dịch Release) ghi nhận như sau:
 \begin{itemize}
   \item Bộ kiểm thử \texttt{lab02\_tests}: Đạt 71/71 kịch bản kiểm thử.
   \item Bộ kiểm thử đầu cuối với máy chủ thực: Đạt 4/4 kịch bản kiểm thử.

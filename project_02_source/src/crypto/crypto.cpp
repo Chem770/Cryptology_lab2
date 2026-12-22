@@ -3,10 +3,22 @@
 #include <sodium.h>
 
 #include <algorithm>
+#include <span>
 #include <stdexcept>
 
 namespace note_share::crypto {
 namespace {
+
+class WipeOnExit {
+ public:
+  explicit WipeOnExit(std::span<std::uint8_t> bytes) : bytes_(bytes) {}
+  WipeOnExit(const WipeOnExit&) = delete;
+  WipeOnExit& operator=(const WipeOnExit&) = delete;
+  ~WipeOnExit() { wipe(bytes_); }
+
+ private:
+  std::span<std::uint8_t> bytes_;
+};
 
 void ensure_ready() {
   if (sodium_init() < 0) {
@@ -177,33 +189,21 @@ WrappedNoteKey seal_note_key_for(const X25519Secret& my_secret, const X25519Publ
   (void)my_secret;
   (void)my_public;
   auto ephemeral = generate_x25519_keypair();
+  const WipeOnExit wipe_secret(ephemeral.secret_key);
   auto session = derive_session_key(ephemeral.secret_key, recipient_public);
-  try {
-    const auto sealed = wrap_key(session, note_key);
-    wipe(session);
-    wipe(ephemeral.secret_key);
-    WrappedNoteKey grant;
-    grant.sender_public = ephemeral.public_key;
-    grant.wrapped_key = serialize(sealed);
-    return grant;
-  } catch (...) {
-    wipe(session);
-    wipe(ephemeral.secret_key);
-    throw;
-  }
+  const WipeOnExit wipe_session(session);
+  const auto sealed = wrap_key(session, note_key);
+  WrappedNoteKey grant;
+  grant.sender_public = ephemeral.public_key;
+  grant.wrapped_key = serialize(sealed);
+  return grant;
 }
 
 KeyBytes open_note_key(const X25519Secret& my_secret, const X25519Public& sender_public,
                        std::span<const std::uint8_t> wrapped_key) {
   auto session = derive_session_key(my_secret, sender_public);
-  try {
-    const auto note_key = unwrap_key(session, deserialize(wrapped_key));
-    wipe(session);
-    return note_key;
-  } catch (...) {
-    wipe(session);
-    throw;
-  }
+  const WipeOnExit wipe_session(session);
+  return unwrap_key(session, deserialize(wrapped_key));
 }
 
 void wipe(std::span<std::uint8_t> bytes) {

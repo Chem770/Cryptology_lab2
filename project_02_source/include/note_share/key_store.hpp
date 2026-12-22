@@ -1,6 +1,5 @@
 #pragma once
 
-// Person 3 goi cac ham nay tu HTTP handler.
 // Kho nay chi luu khoa public va ban boc khoa. Khong luu plaintext, khong luu secret.
 
 #include "note_share/crypto.hpp"

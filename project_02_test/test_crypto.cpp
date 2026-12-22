@@ -8,7 +8,7 @@
 #define REQUIRE_CRYPTO()                                                             \
   do {                                                                               \
     if (!note_share::crypto::is_implemented()) {                                     \
-      GTEST_SKIP() << "Person 1: doi is_implemented() tra ve true";                  \
+      GTEST_SKIP() << "crypto is not implemented";                  \
     }                                                                                \
   } while (0)
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// Person 3 goi tu HTTP handler. Kho chi luu ban ma, khong luu plaintext va khong luu khoa.
+// Kho chi luu ban ma, khong luu plaintext va khong luu khoa.
 
 #include "note_share/types.hpp"
 

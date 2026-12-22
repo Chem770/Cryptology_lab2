@@ -1,10 +1,18 @@
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$release = Join-Path $root "build\project_02_source\Release"
-$server = Join-Path $release "note_server.exe"
-$web = Join-Path $release "note_web.exe"
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$releaseCandidates = @(
+  (Join-Path $scriptDir "build\Release"),
+  (Join-Path $scriptDir "..\build\Release"),
+  (Join-Path $scriptDir "build\project_02_source\Release"),
+  (Join-Path $scriptDir "..\build\project_02_source\Release")
+)
+$release = $releaseCandidates | Where-Object {
+  (Test-Path (Join-Path $_ "note_server.exe")) -and (Test-Path (Join-Path $_ "note_web.exe"))
+} | Select-Object -First 1
+$server = if ($release) { Join-Path $release "note_server.exe" } else { $null }
+$web = if ($release) { Join-Path $release "note_web.exe" } else { $null }
 
-if (-not (Test-Path $server) -or -not (Test-Path $web)) {
+if (-not $server -or -not $web) {
   Write-Error "Chua thay note_server.exe hoac note_web.exe. Build Release truoc."
 }
 

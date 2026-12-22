@@ -1,6 +1,6 @@
 #pragma once
 
-// access_allowed: person 1.
+// access_allowed kiem tra dieu kien mo link.
 // create_share_id va viec luu record nam trong ShareStore.
 
 #include <cstdint>
